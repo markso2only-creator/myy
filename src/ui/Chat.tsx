@@ -2,14 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, Conversation, Message, OllamaStatus, WebMode, WEB_NEXT, WEB_LABEL } from "./api";
+import { api, Conversation, Message, OllamaStatus, ProviderInfo, WebMode, WEB_NEXT, WEB_LABEL, REMOTE_PREFIX, isRemote } from "./api";
 import Markdown from "./Markdown";
 import Settings from "./Settings";
+import Dashboard from "./Dashboard";
 import TaskStrip from "./TaskStrip";
 import * as Ic from "./icons";
 
 interface UiMsg { key: string; role: "user" | "assistant" | "error"; content: string; toSettings?: boolean }
-type View = "chat" | "history" | "settings" | "info";
+type View = "chat" | "history" | "stats" | "settings" | "info";
 
 const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
 const toUi = (m: Message): UiMsg => ({ key: `m${m.id}`, role: m.role, content: m.content });
@@ -24,6 +25,7 @@ const fmtTime = (sec: number) => {
 const NAV: { id: View; label: string; icon: JSX.Element }[] = [
   { id: "chat", label: "Чаты", icon: <Ic.Chat /> },
   { id: "history", label: "История", icon: <Ic.Clock /> },
+  { id: "stats", label: "Статистика", icon: <Ic.Chart /> },
   { id: "settings", label: "Настройки", icon: <Ic.Gear /> },
   { id: "info", label: "Информация", icon: <Ic.Info /> },
 ];
@@ -62,6 +64,7 @@ export default function Chat() {
   const [status, setStatus] = useState("");
   const [oll, setOll] = useState<OllamaStatus | null>(null);
   const [model, setModel] = useState("");
+  const [provs, setProvs] = useState<ProviderInfo[]>([]);
   const [webMode, setWebMode] = useState<WebMode>("auto");
   const webOn = webMode === "on";
   const [confirmClear, setConfirmClear] = useState(false);
@@ -71,7 +74,7 @@ export default function Chat() {
   const cidRef = useRef<number | null>(null);
   const busyRef = useRef(false);
 
-  const ready = oll?.state === "running" && oll.models.some((m) => m.name === model);
+  const ready = isRemote(model) || (oll?.state === "running" && oll.models.some((m) => m.name === model));
   const stateText = ready ? "Готова"
     : oll?.state === "not_installed" ? "Ollama не установлен"
     : oll?.state === "not_running" ? "Ollama не запущен"
@@ -105,9 +108,10 @@ export default function Chat() {
 
   const checkStatus = useCallback(async () => {
     try {
-      const [s, st] = await Promise.all([api.settings(), api.status()]);
+      const [s, st, pv] = await Promise.all([api.settings(), api.status(), api.providersList().catch(() => [] as ProviderInfo[])]);
       setModel(s.model);
       setOll(st);
+      setProvs(pv);
     } catch {
       /* статус обновится при следующей проверке */
     }
@@ -119,12 +123,15 @@ export default function Chat() {
       if (l.length) await open(l[0].id);
       // Раздел, который просили открыть из компактной панели.
       const v = await invoke<string | null>("take_full_view").catch(() => null);
-      if (v === "settings" || v === "history" || v === "info") setView(v);
+      if (v === "settings" || v === "history" || v === "info" || v === "stats") setView(v);
     })();
     api.webMode().then(setWebMode).catch(() => {});
     void checkStatus();
-    const t = setInterval(checkStatus, 8000);
-    return () => clearInterval(t);
+    // Статус обновляем реже и только когда окно видно (меньше нагрузки и обращений к Ollama).
+    const t = setInterval(() => { if (document.visibilityState === "visible") void checkStatus(); }, 15000);
+    const onProv = () => void checkStatus();
+    window.addEventListener("prism-providers", onProv);
+    return () => { clearInterval(t); window.removeEventListener("prism-providers", onProv); };
   }, [refresh, open, checkStatus]);
 
   // Планировщик закончил задачу: показываем результат в чате.
@@ -373,10 +380,19 @@ export default function Chat() {
             </div>
           </div>
           <div className="tb-tools">
-            {oll?.state === "running" && oll.models.length > 0 && (
+            {((oll?.state === "running" && oll.models.length > 0) || provs.some((p) => p.enabled.length > 0)) && (
               <select className="model-quick" value={model} title="Быстрая смена модели" onChange={(e) => void switchModel(e.target.value)} disabled={busy}>
-                {!oll.models.some((m) => m.name === model) && <option value={model}>{model || "модель не выбрана"}</option>}
-                {oll.models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+                {!(oll?.models.some((m) => m.name === model) || provs.some((p) => p.enabled.some((m) => `${REMOTE_PREFIX}${p.id}::${m}` === model))) && <option value={model}>{model ? model.replace(REMOTE_PREFIX, "").replace("::", " · ") : "модель не выбрана"}</option>}
+                {oll?.state === "running" && oll.models.length > 0 && (
+                  <optgroup label="Локально (Ollama)">
+                    {oll.models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+                  </optgroup>
+                )}
+                {provs.filter((p) => p.enabled.length > 0).map((p) => (
+                  <optgroup key={p.id} label={`☁ ${p.name}`}>
+                    {p.enabled.map((m) => <option key={m} value={`${REMOTE_PREFIX}${p.id}::${m}`}>{m}</option>)}
+                  </optgroup>
+                ))}
               </select>
             )}
             <button className="txt-btn" onClick={() => void copyChat()} disabled={msgs.length === 0} title="Скопировать диалог в Markdown">{copied ? "Скопировано" : "Копировать чат"}</button>
@@ -389,6 +405,7 @@ export default function Chat() {
         </header>
 
         <div className="content">
+          {view === "stats" && <Dashboard />}
           {view === "settings" && <Settings onBack={() => setView("chat")} onSaved={onSettingsSaved} />}
 
           {view === "info" && (

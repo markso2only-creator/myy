@@ -2,10 +2,17 @@
 //! Если включён поиск в интернете, найденные материалы добавляются в запрос к модели.
 
 pub mod agent;
+pub mod catalog;
 pub mod config;
+pub mod download;
+pub mod engine;
+pub mod llamacpp;
 pub mod memory;
 pub mod ollama;
 pub mod planner;
+pub mod providers;
+pub mod router;
+pub mod sysinfo;
 mod web;
 
 use serde::Serialize;
@@ -15,6 +22,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Notify;
 
 use crate::floating_widget;
+use crate::stats;
 use crate::storage;
 use crate::storage::history::{History, Message};
 
@@ -157,10 +165,6 @@ pub async fn send_message(
         (Vec::new(), Vec::new())
     };
 
-    if cfg.model.trim().is_empty() {
-        return fail(&app, user, "Не выбрана локальная модель. Откройте настройки и выберите или скачайте модель.", "no_model");
-    }
-
     // Сложная задача: планировщик работает в фоне, интерфейс показывает этапы.
     if let agent::Intent::Task(goal) = &decision.intent {
         let reply = match planner::start(&app, conversation_id, goal.clone(), cfg.clone()) {
@@ -178,7 +182,12 @@ pub async fn send_message(
     // Если кнопка выключена, автоматически ищем только изменчивую информацию.
     // Решение о поиске принимает Agent Core (auto — только изменчивое; on — всегда, кроме болтовни; off — никогда).
     let auto_web = decision.auto_web;
-    let search_web = decision.search_web;
+    // В режиме «Офлайн» запросы в интернет (в том числе веб-поиск) не выполняются.
+    let offline = {
+        let h = app.state::<History>();
+        router::mode(&h) == router::Mode::Offline
+    };
+    let search_web = decision.search_web && !offline;
     let mut sources: Vec<web::Source> = Vec::new();
     let mut notice = String::new();
     if search_web {
@@ -213,9 +222,9 @@ pub async fn send_message(
     };
     let deep = decision.research && !sources.is_empty();
     let language_policy = if deep {
-        "Отвечай на языке пользователя (по-русски — полностью по-русски). Это исследование: дай связный ответ до 8 предложений, отдели подтверждённое несколькими источниками от данных одного источника и от предположений. Не выдумывай факты."
+        "Отвечай на языке пользователя. Если он пишет по-русски, весь ответ только по-русски кириллицей: никаких английских слов, вставок и обрывков (кроме названий, терминов и кода). Не смешивай языки в одном предложении. Это исследование: дай связный ответ до 8 предложений, отдели подтверждённое несколькими источниками от данных одного источника и от предположений. Не выдумывай факты."
     } else {
-        "Отвечай на языке пользователя (по-русски — полностью по-русски). Отвечай кратко: 2–5 предложений, без вступлений и повторов; подробно — только если просят. Не выдумывай факты."
+        "Отвечай на языке пользователя. Если он пишет по-русски, весь ответ только по-русски кириллицей: никаких английских слов, вставок и обрывков (кроме названий, терминов и кода). Не смешивай языки в одном предложении. Отвечай кратко: 2–5 предложений, без вступлений и повторов; подробно — только если просят. Не выдумывай факты."
     };
     let system = if cfg.system_prompt.trim().is_empty() {
         language_policy.to_string()
@@ -240,7 +249,7 @@ pub async fn send_message(
     let mut first = true;
     let app2 = app.clone();
     let max_tokens = if deep { 700 } else { 450 };
-    let res = ollama::stream_chat(&cfg.host, &cfg.model, messages, num_ctx, max_tokens, &cancel, |d| {
+    let routed = router::chat(&app, &cfg, messages, num_ctx, max_tokens, &cancel, |d| {
         if first {
             first = false;
             floating_widget::emit_state(&app2, "speaking");
@@ -249,9 +258,20 @@ pub async fn send_message(
         let _ = app2.emit("ai-chunk", Chunk { conversation_id, delta: d.to_string() });
     })
     .await;
+    let res = routed.res;
+    let used_name = routed.used.as_ref().map(|b| b.label()).unwrap_or_else(|| providers::display_name(&cfg.model));
+    if let Some(n) = &routed.notice {
+        storage::log(&app, &format!("маршрут: {n}"));
+    }
 
     app.state::<Generation>().0.lock().unwrap().take();
-    storage::log(&app, &format!("ответ: модель {}, {}", cfg.model, ollama::take_stats()));
+    storage::log(&app, &format!("ответ: модель {}, {}", used_name, ollama::take_stats()));
+    let metrics = ollama::take_metrics();
+    if matches!(res, Ok(ollama::Outcome::Done)) {
+        if let Some((total_ms, prompt_tokens, gen_tokens, eval_ms)) = metrics {
+            stats::record(&app, &used_name, &stats::Sample { total_ms, prompt_tokens, gen_tokens, eval_ms });
+        }
+    }
 
     // Список источников — после полного ответа (не при остановке и не при ошибке).
     if matches!(res, Ok(ollama::Outcome::Done)) && !sources.is_empty() && !full.trim().is_empty() {
@@ -293,8 +313,8 @@ pub async fn warmup_model(app: AppHandle) -> Result<(), String> {
         let h = app.state::<History>();
         config::load(&h)
     };
-    if cfg.model.trim().is_empty() {
-        return Ok(());
+    if cfg.model.trim().is_empty() || cfg.remote.is_some() || cfg.model.starts_with(llamacpp::GGUF_PREFIX) {
+        return Ok(()); // облачной и встроенной (ленивый запуск) моделям прогрев Ollama не нужен
     }
     // Ollama при автозапуске Windows поднимается позже PRISM: ждём её до ~90 с,
     // иначе первый ответ платит за холодную загрузку модели (десятки секунд).

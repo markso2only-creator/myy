@@ -1,6 +1,7 @@
 mod ai;
 mod autostart;
 mod floating_widget;
+mod stats;
 mod storage;
 mod tray;
 
@@ -35,6 +36,7 @@ fn kill_other_instances() {
 }
 
 pub fn run() {
+    stats::init();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
@@ -58,6 +60,8 @@ pub fn run() {
             storage::history::get_messages,
             storage::history::delete_conversation,
             storage::history::clear_history,
+            stats::stats_summary,
+            stats::stats_clear,
             ai::send_message,
             ai::stop_generation,
             ai::warmup_model,
@@ -71,6 +75,26 @@ pub fn run() {
             ai::memory::memory_update,
             ai::memory::memory_delete,
             ai::memory::memory_clear,
+            ai::providers::providers_list,
+            ai::providers::provider_save,
+            ai::providers::provider_delete,
+            ai::providers::provider_set_enabled,
+            ai::providers::provider_models,
+            ai::providers::provider_test,
+            ai::providers::provider_set_consent,
+            ai::engine::engine_info,
+            ai::router::engine_get_config,
+            ai::router::engine_set_mode,
+            ai::router::engine_set_defaults,
+            ai::router::engine_check,
+            ai::catalog::catalog_list,
+            ai::sysinfo::system_info,
+            ai::llamacpp::llama_status,
+            ai::llamacpp::llama_stop,
+            ai::llamacpp::llama_delete_model,
+            ai::llamacpp::llama_download_model,
+            ai::llamacpp::llama_install_runtime,
+            ai::config::ollama_delete_model,
             ai::config::get_settings,
             ai::config::save_settings,
             ai::config::ollama_status,
@@ -89,6 +113,7 @@ pub fn run() {
 
             let handle = app.handle();
             storage::init(handle);
+            ai::llamacpp::init(handle);
             app.manage(ai::Generation::default());
             app.manage(ai::planner::Planner::default());
             app.manage(ai::config::Pulls::default());
@@ -108,6 +133,12 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(floating_widget::on_window_event)
-        .run(tauri::generate_context!())
-        .expect("error while running PRISM Desktop");
+        .build(tauri::generate_context!())
+        .expect("error while building PRISM Desktop")
+        .run(|_app, event| {
+            // Встроенный движок не должен оставаться в памяти после выхода.
+            if let tauri::RunEvent::Exit = event {
+                ai::llamacpp::shutdown();
+            }
+        });
 }

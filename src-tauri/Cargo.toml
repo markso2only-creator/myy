@@ -1,6 +1,6 @@
 [package]
 name = "prism-desktop"
-version = "0.9.0"
+version = "1.0.0"
 edition = "2021"
 
 [lib]
@@ -20,10 +20,13 @@ serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "default-tls"] }
 regex = "1"
 futures-util = "0.3"
-tokio = { version = "1", features = ["sync", "macros", "time"] }
+tokio = { version = "1", features = ["sync", "macros", "time", "rt", "net"] }
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse"] }
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 
 [profile.release]

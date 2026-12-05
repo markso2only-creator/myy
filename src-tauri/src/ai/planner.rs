@@ -125,9 +125,9 @@ fn ctl_of(app: &AppHandle) -> Option<Arc<TaskCtl>> {
 }
 
 /// Один запрос к модели; Ok(None) — задачу отменили.
-async fn ask(cfg: &AiSettings, ctl: &TaskCtl, messages: Vec<Value>, max_tokens: u32) -> Result<Option<String>, String> {
+async fn ask(app: &AppHandle, cfg: &AiSettings, ctl: &TaskCtl, messages: Vec<Value>, max_tokens: u32) -> Result<Option<String>, String> {
     let mut out = String::new();
-    let r = ollama::stream_chat(&cfg.host, &cfg.model, messages, super::NUM_CTX, max_tokens, &ctl.cancel, |d| out.push_str(d)).await;
+    let r = super::router::chat(app, cfg, messages, super::NUM_CTX, max_tokens, &ctl.cancel, |d| out.push_str(d)).await.res;
     match r {
         Ok(ollama::Outcome::Done) => Ok(Some(out)),
         Ok(ollama::Outcome::Cancelled) => Ok(None),
@@ -151,6 +151,7 @@ async fn wait_ready(ctl: &TaskCtl) -> bool {
 async fn execute(app: &AppHandle, goal: &str, cfg: &AiSettings, ctl: &TaskCtl) -> Result<Option<String>, String> {
     // 1. План
     let plan_text = match ask(
+        app,
         cfg,
         ctl,
         vec![
@@ -199,6 +200,7 @@ async fn execute(app: &AppHandle, goal: &str, cfg: &AiSettings, ctl: &TaskCtl) -
             i + 1
         );
         let text = match ask(
+            app,
             cfg,
             ctl,
             vec![
@@ -234,6 +236,7 @@ async fn execute(app: &AppHandle, goal: &str, cfg: &AiSettings, ctl: &TaskCtl) -
         "Общая задача: {goal}\n\nРезультаты этапов:\n{all}\n\nСоберите из этого итоговый готовый результат для пользователя. Проверьте, выполнены ли все требования задачи; если чего-то не хватает — дополните. В конце одной строкой «Проверка:» напишите, что проверено и что осталось неясным."
     );
     let fin = match ask(
+        app,
         cfg,
         ctl,
         vec![

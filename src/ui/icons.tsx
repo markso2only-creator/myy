@@ -9,6 +9,7 @@ const I = ({ children, fill = false, size = 20 }: { children: ReactNode; fill?: 
 export const Chat = () => <I><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" /></I>;
 export const Clock = () => <I><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></I>;
 export const Info = () => <I><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></I>;
+export const Chart = () => <I><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></I>;
 export const Plus = () => <I size={18}><path d="M12 5v14M5 12h14" /></I>;
 export const Search = () => <I size={18}><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></I>;
 export const Send = () => <I size={22}><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" /></I>;

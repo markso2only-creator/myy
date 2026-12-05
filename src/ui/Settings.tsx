@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, AiSettings, OllamaStatus, WebMode } from "./api";
 import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite } from "./theme";
 import Memory from "./Memory";
+import Providers from "./Providers";
 
 // Небольшие квантованные модели: подходят для 4 ГБ видеопамяти и 8 ГБ ОЗУ.
 const G_FAST = "⚡ Самые быстрые (слабые ПК, мгновенный отклик)";
@@ -50,8 +51,6 @@ const RECOMMENDED = [
   { g: G_HEAVY, name: "qwen2.5:7b", note: "НОВАЯ · намного умнее, ~4,7 ГБ, нужно 8+ ГБ ОЗУ" },
   { g: G_HEAVY, name: "llama3.1:8b", note: "НОВАЯ · ~4,9 ГБ, сильная, медленная на вашем ПК" },
   { g: G_HEAVY, name: "mistral:7b", note: "НОВАЯ · ~4,1 ГБ, классика, русский средний" },
-  { g: G_HEAVY, name: "qwen2.5-coder:7b", note: "НОВАЯ · ~4,7 ГБ, продвинутая модель для программирования; нужна дополнительная ОЗУ" },
-  { g: G_HEAVY, name: "deepseek-r1:7b", note: "НОВАЯ · ~4,7 ГБ, рассуждения и сложные задачи; будет медленной на GTX 1050 Ti" },
 ];
 
 const ROLES = [
@@ -296,6 +295,8 @@ export default function Settings({ onBack, onSaved }: Props) {
         <summary className="hint">Память PRISM: что он помнит о вас</summary>
         <Memory />
       </details>
+
+      <Providers />
 
       <div className="settings-block">
         <label>Роль PRISM (быстрая смена системного промпта)</label>

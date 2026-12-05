@@ -12,10 +12,25 @@ const KEEP_ALIVE: &str = "30m";
 
 /// Скорость последнего ответа (из финального пакета Ollama) — для журнала prism.log.
 static LAST_STATS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// (total_ms, prompt_tokens, gen_tokens, eval_ms) последнего успешного ответа.
+static LAST_METRICS: std::sync::Mutex<Option<(i64, i64, i64, i64)>> = std::sync::Mutex::new(None);
+pub fn set_metrics(total_ms: i64, prompt: i64, gen: i64, eval_ms: i64) {
+    *LAST_METRICS.lock().unwrap() = Some((total_ms, prompt, gen, eval_ms));
+}
+pub fn take_metrics() -> Option<(i64, i64, i64, i64)> {
+    LAST_METRICS.lock().unwrap().take()
+}
 pub fn take_stats() -> String {
     std::mem::take(&mut *LAST_STATS.lock().unwrap())
 }
 fn record_stats(v: &Value) {
+    let n_of = |k: &str| v.get(k).and_then(Value::as_i64).unwrap_or(0);
+    *LAST_METRICS.lock().unwrap() = Some((
+        n_of("total_duration") / 1_000_000,
+        n_of("prompt_eval_count"),
+        n_of("eval_count"),
+        n_of("eval_duration") / 1_000_000,
+    ));
     let ms = |k: &str| v.get(k).and_then(Value::as_u64).unwrap_or(0) as f64 / 1e6;
     let n = v.get("eval_count").and_then(Value::as_u64).unwrap_or(0);
     let ev = ms("eval_duration");
@@ -33,7 +48,7 @@ pub struct AiErr {
 }
 
 impl AiErr {
-    fn new(kind: &'static str, msg: impl Into<String>) -> Self {
+    pub fn new(kind: &'static str, msg: impl Into<String>) -> Self {
         Self { kind, msg: msg.into() }
     }
 }
@@ -229,7 +244,7 @@ async fn chat_inner<F: FnMut(&str)>(
         "messages": messages,
         "stream": true,
         "keep_alive": KEEP_ALIVE,
-        "options": { "num_ctx": num_ctx, "num_predict": max_tokens }
+        "options": { "num_ctx": num_ctx, "num_predict": max_tokens, "temperature": 0.3, "top_p": 0.8, "top_k": 30, "repeat_penalty": 1.1 }
     });
     // Модели с «размышлениями» (qwen3, deepseek-r1) иначе долго думают перед ответом.
     let m = model.to_lowercase();
@@ -267,6 +282,26 @@ async fn chat_inner<F: FnMut(&str)>(
         Ok(done)
     })
     .await
+}
+
+/// Удаление установленной модели из Ollama.
+pub async fn delete_model(host: &str, name: &str) -> Result<(), AiErr> {
+    let c = client(5)?;
+    let r = c
+        .delete(url(host, "api/delete"))
+        .json(&json!({ "model": name, "name": name }))
+        .send()
+        .await
+        .map_err(conn_err)?;
+    let code = r.status().as_u16();
+    if r.status().is_success() {
+        return Ok(());
+    }
+    if code == 404 {
+        return Err(AiErr::new("model_missing", format!("Модель «{name}» уже удалена")));
+    }
+    let text = error_text(r).await;
+    Err(AiErr::new("api", if text.is_empty() { format!("Ошибка Ollama ({code})") } else { text }))
 }
 
 /// Скачивание модели по явной команде пользователя.

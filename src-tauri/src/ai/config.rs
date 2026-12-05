@@ -17,10 +17,13 @@ pub struct AiSettings {
     pub host: String,
     pub model: String,
     pub system_prompt: String,
+    /// Заполняется в load() для облачных моделей; наружу (в интерфейс) не сериализуется.
+    #[serde(skip)]
+    pub remote: Option<super::providers::Remote>,
 }
 
 #[derive(Default)]
-pub struct Pulls(Mutex<Option<Arc<Notify>>>);
+pub struct Pulls(pub(super) Mutex<Option<Arc<Notify>>>);
 
 #[derive(Serialize)]
 pub struct Status {
@@ -52,7 +55,9 @@ pub fn load(h: &History) -> AiSettings {
     if system_prompt.trim().is_empty() {
         system_prompt = DEFAULT_PROMPT.into();
     }
-    AiSettings { host, model: g("ollama.model"), system_prompt }
+    let model = g("ollama.model");
+    let remote = super::providers::resolve(h, &model);
+    AiSettings { host, model, system_prompt, remote }
 }
 
 #[tauri::command]
@@ -69,6 +74,10 @@ pub fn save_settings(h: State<'_, History>, settings: AiSettings) -> Result<(), 
     let e = |e: rusqlite::Error| e.to_string();
     h.set_setting("ollama.host", &host).map_err(e)?;
     h.set_setting("ollama.model", settings.model.trim()).map_err(e)?;
+    let m = settings.model.trim();
+    if !m.is_empty() && !m.starts_with(super::providers::PREFIX) {
+        h.set_setting(super::router::KEY_LAST_LOCAL, m).map_err(e)?;
+    }
     h.set_setting("ollama.system_prompt", settings.system_prompt.trim()).map_err(e)?;
     Ok(())
 }
@@ -160,6 +169,20 @@ pub async fn pull_model(app: AppHandle, name: String) -> Result<(), String> {
         Ok(ollama::Outcome::Cancelled) => Err("Скачивание отменено".into()),
         Err(e) => Err(e.msg),
     }
+}
+
+/// Удалить установленную модель Ollama (освобождает место на диске).
+#[tauri::command]
+pub async fn ollama_delete_model(app: AppHandle, name: String) -> Result<(), String> {
+    let name = name.trim().to_string();
+    if name.is_empty() || name.len() > 100 {
+        return Err("Некорректное имя модели".into());
+    }
+    let host = {
+        let h = app.state::<History>();
+        load(&h).host
+    };
+    ollama::delete_model(&host, &name).await.map_err(|e| e.msg)
 }
 
 #[tauri::command]

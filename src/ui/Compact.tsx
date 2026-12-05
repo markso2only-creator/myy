@@ -82,7 +82,7 @@ export default function Compact() {
     api.webMode().then(setWebMode).catch(() => {});
     Promise.all([api.settings(), api.status()])
       .then(([s, st]) => {
-        const ok = st.state === "running" && st.models.some((m) => m.name === s.model);
+        const ok = s.model.startsWith("remote::") || (st.state === "running" && st.models.some((m) => m.name === s.model));
         setReady(ok);
         if (!ok) void setExp(true);
       })
