@@ -1,0 +1,500 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api, Conversation, Message, OllamaStatus, WebMode, WEB_NEXT, WEB_LABEL } from "./api";
+import Markdown from "./Markdown";
+import Settings from "./Settings";
+import TaskStrip from "./TaskStrip";
+import * as Ic from "./icons";
+
+interface UiMsg { key: string; role: "user" | "assistant" | "error"; content: string; toSettings?: boolean }
+type View = "chat" | "history" | "settings" | "info";
+
+const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
+const toUi = (m: Message): UiMsg => ({ key: `m${m.id}`, role: m.role, content: m.content });
+const plain = (s: string) => s.replace(/[*_`#>[\]]/g, "").replace(/\s+/g, " ").trim();
+const fmtTime = (sec: number) => {
+  const d = new Date(sec * 1000);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
+};
+
+const NAV: { id: View; label: string; icon: JSX.Element }[] = [
+  { id: "chat", label: "Чаты", icon: <Ic.Chat /> },
+  { id: "history", label: "История", icon: <Ic.Clock /> },
+  { id: "settings", label: "Настройки", icon: <Ic.Gear /> },
+  { id: "info", label: "Информация", icon: <Ic.Info /> },
+];
+
+const CHIPS = [
+  { label: "Напиши текст", prefix: "Напиши текст: ", icon: <Ic.Pen /> },
+  { label: "Помоги с кодом", prefix: "Помоги с кодом: ", icon: <Ic.Code /> },
+  { label: "Краткий пересказ", prefix: "Сделай краткий пересказ: ", icon: <Ic.Doc /> },
+];
+
+function ConvItem({ c, active, onOpen, onDelete }: { c: Conversation; active: boolean; onOpen: () => void; onDelete: () => void }) {
+  return (
+    <div className={`ci${active ? " active" : ""}`}>
+      <button className="ci-main" onClick={onOpen}>
+        <span className="ci-ico"><Ic.Spark /></span>
+        <span className="ci-text">
+          <span className="ci-title">{c.title || "Без названия"}</span>
+          <span className="ci-prev">{plain(c.preview) || "…"}</span>
+        </span>
+        <span className="ci-time">{fmtTime(c.updated_at)}</span>
+      </button>
+      <button className="ci-del" aria-label="Удалить диалог" title="Удалить диалог" onClick={onDelete}><Ic.Trash /></button>
+    </div>
+  );
+}
+
+export default function Chat() {
+  const [view, setView] = useState<View>("chat");
+  const [cid, setCid] = useState<number | null>(null);
+  const [msgs, setMsgs] = useState<UiMsg[]>([]);
+  const [convs, setConvs] = useState<Conversation[]>([]);
+  const [query, setQuery] = useState("");
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [stream, setStream] = useState<string | null>(null); // null — нет генерации, "" — ждём первый фрагмент
+  const [status, setStatus] = useState("");
+  const [oll, setOll] = useState<OllamaStatus | null>(null);
+  const [model, setModel] = useState("");
+  const [webMode, setWebMode] = useState<WebMode>("auto");
+  const webOn = webMode === "on";
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const cidRef = useRef<number | null>(null);
+  const busyRef = useRef(false);
+
+  const ready = oll?.state === "running" && oll.models.some((m) => m.name === model);
+  const stateText = ready ? "Готова"
+    : oll?.state === "not_installed" ? "Ollama не установлен"
+    : oll?.state === "not_running" ? "Ollama не запущен"
+    : oll ? "Модель не выбрана" : "Проверка…";
+
+  const addError = (e: unknown, toSettings = false) =>
+    setMsgs((m) => [...m, { key: `e${Date.now()}`, role: "error", content: String(e), toSettings }]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const l = await api.conversations();
+      setConvs(l);
+      return l;
+    } catch (e) {
+      addError(e);
+      return [];
+    }
+  }, []);
+
+  const open = useCallback(async (id: number) => {
+    try {
+      const m = await api.messages(id);
+      cidRef.current = id;
+      setCid(id);
+      setMsgs(m.map(toUi));
+      setView("chat");
+    } catch (e) {
+      addError(e);
+    }
+  }, []);
+
+  const checkStatus = useCallback(async () => {
+    try {
+      const [s, st] = await Promise.all([api.settings(), api.status()]);
+      setModel(s.model);
+      setOll(st);
+    } catch {
+      /* статус обновится при следующей проверке */
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      const l = await refresh();
+      if (l.length) await open(l[0].id);
+      // Раздел, который просили открыть из компактной панели.
+      const v = await invoke<string | null>("take_full_view").catch(() => null);
+      if (v === "settings" || v === "history" || v === "info") setView(v);
+    })();
+    api.webMode().then(setWebMode).catch(() => {});
+    void checkStatus();
+    const t = setInterval(checkStatus, 8000);
+    return () => clearInterval(t);
+  }, [refresh, open, checkStatus]);
+
+  // Планировщик закончил задачу: показываем результат в чате.
+  useEffect(() => {
+    const un = listen<{ conversation_id: number }>("task-done", (e) => {
+      if (!busyRef.current && e.payload.conversation_id === cidRef.current) void open(e.payload.conversation_id);
+      void refresh();
+    });
+    return () => { un.then((f) => f()); };
+  }, [open, refresh]);
+
+  useEffect(() => {
+    const un = listen<string>("full-view", (e) => {
+      const v = e.payload;
+      if (v === "settings" || v === "history" || v === "chat" || v === "info") {
+        setView(v);
+        if (v === "history") void refresh();
+      }
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    const st = listen<{ conversation_id: number; text: string }>("ai-status", (e) => {
+      if (busyRef.current && e.payload.conversation_id === cidRef.current) setStatus(e.payload.text);
+    });
+    const un = listen<{ conversation_id: number; delta: string }>("ai-chunk", (e) => {
+      if (busyRef.current && e.payload.conversation_id === cidRef.current) {
+        setStatus("");
+        setStream((s) => (s ?? "") + e.payload.delta);
+      }
+    });
+    const focus = getCurrentWindow().onFocusChanged(({ payload }) => {
+      if (payload) inputRef.current?.focus();
+    });
+    return () => {
+      un.then((f) => f());
+      st.then((f) => f());
+      focus.then((f) => f());
+    };
+  }, []);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [msgs, stream, view]);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [input, view]);
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    busyRef.current = true;
+    setBusy(true);
+    setInput("");
+    setStream("");
+    const tmp: UiMsg = { key: `t${Date.now()}`, role: "user", content: text };
+    setMsgs((m) => [...m, tmp]);
+    try {
+      let id = cid;
+      if (id === null) {
+        id = (await api.create()).id;
+        setCid(id);
+      }
+      cidRef.current = id;
+      const out = await api.send(id, text);
+      setMsgs((m) => [
+        ...m.filter((x) => x.key !== tmp.key),
+        toUi(out.user),
+        ...(out.assistant ? [toUi(out.assistant)] : []),
+        ...(out.error
+          ? [{ key: `e${Date.now()}`, role: "error" as const, content: out.error,
+               toSettings: out.error_kind !== null && SETTINGS_KINDS.includes(out.error_kind) }]
+          : []),
+      ]);
+      void refresh();
+    } catch (e) {
+      addError(e);
+    } finally {
+      busyRef.current = false;
+      setStatus("");
+      setStream(null);
+      setBusy(false);
+      inputRef.current?.focus();
+    }
+  };
+
+  const stop = () => api.stop().catch(() => {});
+
+  const newDialog = () => {
+    if (busy) return;
+    cidRef.current = null;
+    setCid(null);
+    setMsgs([]);
+    setView("chat");
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const removeConv = async (id: number) => {
+    try {
+      await api.remove(id);
+      if (id === cid) {
+        cidRef.current = null;
+        setCid(null);
+        setMsgs([]);
+      }
+      await refresh();
+    } catch (e) {
+      addError(e);
+    }
+  };
+
+  const clearAll = async () => {
+    if (!confirmClear) return setConfirmClear(true);
+    try {
+      await api.clear();
+      setConfirmClear(false);
+      cidRef.current = null;
+      setCid(null);
+      setMsgs([]);
+      await refresh();
+    } catch (e) {
+      addError(e);
+    }
+  };
+
+  const toggleWeb = async () => {
+    try {
+      setWebMode(await api.setWebMode(WEB_NEXT[webMode]));
+    } catch (e) {
+      addError(e);
+    }
+  };
+
+  const switchModel = async (name: string) => {
+    try {
+      const cur = await api.settings();
+      await api.saveSettings({ ...cur, model: name });
+      setModel(name);
+      api.warmup().catch(() => {});
+      void checkStatus();
+    } catch (e) {
+      addError(e, true);
+    }
+  };
+
+  const copyChat = async () => {
+    const md = msgs
+      .filter((m) => m.role !== "error")
+      .map((m) => `**${m.role === "user" ? "Вы" : "PRISM"}:**\n${m.content}`)
+      .join("\n\n");
+    if (!md) return;
+    try { await navigator.clipboard.writeText(md); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* буфер недоступен */ }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey) return;
+      if (e.key.toLowerCase() === "n") { e.preventDefault(); newDialog(); }
+      else if (e.key.toLowerCase() === "k") { e.preventDefault(); setView("chat"); document.querySelector<HTMLInputElement>(".search input")?.focus(); }
+      else if (e.key === ",") { e.preventDefault(); setView("settings"); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const wc = (action: string) => invoke("window_control", { action }).catch(() => {});
+  const onSettingsSaved = useCallback(() => {
+    void checkStatus();
+  }, [checkStatus]);
+
+  const q = query.trim().toLowerCase();
+  const shownConvs = convs.filter((c) => !q || `${c.title} ${c.preview}`.toLowerCase().includes(q));
+  const showHero = view === "chat" && msgs.length === 0 && stream === null;
+
+  const clearBtn = convs.length > 0 && (
+    <button className={`clear2${confirmClear ? " danger" : ""}`} onClick={clearAll}>
+      <Ic.Trash />
+      {confirmClear ? "Нажмите ещё раз: удалить всё" : "Очистить историю"}
+    </button>
+  );
+
+  return (
+    <div className="app">
+      <aside className="side">
+        <div className="side-top" data-tauri-drag-region>
+          <img className="logo" src="/logo.png" alt="" draggable={false} />
+          <div className="brand">PRISM</div>
+          <div className="brand-sub">AI • Локально</div>
+        </div>
+        <nav className="nav">
+          {NAV.map((n) => (
+            <button
+              key={n.id}
+              className={view === n.id ? "on" : ""}
+              onClick={() => {
+                setView(n.id);
+                setConfirmClear(false);
+                if (n.id === "history") void refresh();
+              }}
+            >
+              {n.icon}
+              {n.label}
+            </button>
+          ))}
+        </nav>
+        <div className="side-bottom">
+          <div className="mcard">
+            <div className="mcard-title"><Ic.Bolt /> Локальная модель</div>
+            <div className={`mcard-state ${ready ? "ok" : "bad"}`}><i />{stateText}</div>
+            <div className="mcard-model">{model || "модель не выбрана"}</div>
+          </div>
+          <div className="ver">PRISM v1.0</div>
+        </div>
+      </aside>
+
+      {view === "chat" && (
+        <section className="list">
+          <label className="search">
+            <Ic.Search />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по чатам…" />
+          </label>
+          <button className="newchat" onClick={newDialog}><Ic.Plus />Новый чат</button>
+          <div className="ci-list">
+            {shownConvs.length === 0 && <p className="muted">{convs.length === 0 ? "Диалогов пока нет." : "Ничего не найдено."}</p>}
+            {shownConvs.map((c) => (
+              <ConvItem key={c.id} c={c} active={c.id === cid} onOpen={() => open(c.id)} onDelete={() => removeConv(c.id)} />
+            ))}
+          </div>
+          {clearBtn}
+        </section>
+      )}
+
+      <main className="main">
+        <header className="topbar" data-tauri-drag-region>
+          <div className="titleblock" data-tauri-drag-region>
+            <h1 data-tauri-drag-region>PRISM</h1>
+            <div className="substatus" data-tauri-drag-region>
+              <i className={ready ? "ok" : "bad"} />Локальная модель • <span className={ready ? "ok" : "bad"}>{stateText}</span>
+            </div>
+          </div>
+          <div className="tb-tools">
+            {oll?.state === "running" && oll.models.length > 0 && (
+              <select className="model-quick" value={model} title="Быстрая смена модели" onChange={(e) => void switchModel(e.target.value)} disabled={busy}>
+                {!oll.models.some((m) => m.name === model) && <option value={model}>{model || "модель не выбрана"}</option>}
+                {oll.models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+              </select>
+            )}
+            <button className="txt-btn" onClick={() => void copyChat()} disabled={msgs.length === 0} title="Скопировать диалог в Markdown">{copied ? "Скопировано" : "Копировать чат"}</button>
+          </div>
+          <div className="wc">
+            <button onClick={() => wc("minimize")} aria-label="Свернуть"><Ic.Min /></button>
+            <button onClick={() => wc("maximize")} aria-label="Развернуть"><Ic.Max /></button>
+            <button className="close" onClick={() => wc("close")} aria-label="Закрыть"><Ic.Close /></button>
+          </div>
+        </header>
+
+        <div className="content">
+          {view === "settings" && <Settings onBack={() => setView("chat")} onSaved={onSettingsSaved} />}
+
+          {view === "info" && (
+            <div className="info">
+              <h2>PRISM v1.0</h2>
+              <p>Локальный ИИ-помощник для Windows. Ответы генерирует модель на вашем компьютере через Ollama, без облака и ключей.</p>
+              <ul>
+                <li><b>Сборка PRISM:</b> v8 (если видите «v8» — запущена новая версия)</li>
+                <li><b>Ollama:</b> {oll ? (oll.state === "running" ? `работает${oll.version ? `, версия ${oll.version}` : ""}` : oll.state === "not_running" ? "установлен, не запущен" : "не установлен") : "проверка…"}</li>
+                <li><b>Модель:</b> {model || "не выбрана"}</li>
+                <li><b>Данные:</b> история и настройки хранятся только на этом компьютере (SQLite).</li>
+                <li><b>Поиск в интернете:</b> {webMode === "on" ? "включён (текст вопроса уходит в DuckDuckGo)" : webMode === "auto" ? "авто (только когда нужен свежий факт)" : "выключен"}</li>
+                <li><b>Журнал:</b> %APPDATA%\app.prism.desktop\prism.log</li>
+              </ul>
+            </div>
+          )}
+
+          {view === "history" && (
+            <div className="hist">
+              <h2>История</h2>
+              <div className="ci-list">
+                {convs.length === 0 && <p className="muted">История пуста.</p>}
+                {convs.map((c) => (
+                  <ConvItem key={c.id} c={c} active={c.id === cid} onOpen={() => open(c.id)} onDelete={() => removeConv(c.id)} />
+                ))}
+              </div>
+              {clearBtn}
+            </div>
+          )}
+
+          {view === "chat" && (
+            <>
+              {!ready && oll && (
+                <div className="banner">
+                  Локальная модель не готова: {stateText.toLowerCase()}.
+                  <button className="txt-btn" onClick={() => setView("settings")}>Открыть настройки</button>
+                </div>
+              )}
+              {showHero ? (
+                <div className="hero">
+                  <div className="planet" aria-hidden="true">
+                    <div className="ringwrap"><div className="ring back" /></div>
+                    <div className="sph" />
+                    <div className="ringwrap"><div className="ring front" /></div>
+                  </div>
+                  <h2>Чем займёмся?</h2>
+                  <p>PRISM готов помочь</p>
+                  <div className="chips">
+                    {CHIPS.map((c) => (
+                      <button key={c.label} className="chip" onClick={() => { setInput(c.prefix); inputRef.current?.focus(); }}>
+                        {c.icon}{c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="msgs">
+                  {msgs.map((m) => (
+                    <div key={m.key} className={`msg ${m.role}`}>
+                      {m.role === "assistant" ? <Markdown text={m.content} /> : <div className="plain">{m.content}</div>}
+                      {m.toSettings && <div><button className="txt-btn" onClick={() => setView("settings")}>Открыть настройки</button></div>}
+                    </div>
+                  ))}
+                  {stream === "" && <div className="msg assistant typing">{status || "PRISM думает…"}</div>}
+                  {stream !== null && stream !== "" && <div className="msg assistant"><Markdown text={stream} /></div>}
+                  <div ref={endRef} />
+                </div>
+              )}
+
+              <div className="dock">
+                <div className="composer2">
+                  <button
+                    className={`attach${webMode === "on" ? " on" : ""}${webMode === "auto" ? " auto" : ""}`}
+                    onClick={toggleWeb}
+                    aria-pressed={webMode === "on"}
+                    aria-label="Поиск в интернете"
+                    title={`Поиск в интернете — ${WEB_LABEL[webMode]}`}
+                  >
+                    <Ic.Globe />
+                  </button>
+                  <textarea
+                    ref={inputRef}
+                    rows={1}
+                    value={input}
+                    placeholder="Написать сообщение…"
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        void send();
+                      }
+                    }}
+                  />
+                  {busy ? (
+                    <button className="send2 stop" onClick={stop} aria-label="Остановить" title="Остановить"><Ic.Stop /></button>
+                  ) : (
+                    <button className="send2" onClick={send} disabled={!input.trim()} aria-label="Отправить" title="Отправить"><Ic.Send /></button>
+                  )}
+                </div>
+                <TaskStrip />
+                {webOn && <div className="webhint">Поиск в интернете включён: текст вопроса отправляется в DuckDuckGo, история чата — нет.</div>}
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

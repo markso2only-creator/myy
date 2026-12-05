@@ -1,0 +1,78 @@
+// Темы оформления. Переменные ставятся на <html>; без темы («default») действуют цвета из styles.css.
+// Тема хранится в localStorage: окна сферы, панели и чата делят один origin, поэтому
+// событие "storage" мгновенно переключает тему во всех открытых окнах.
+export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; swatch: string }
+
+export const THEMES: Theme[] = [
+  { id: "default", name: "Ледяное стекло", swatch: "linear-gradient(135deg,#2f6bff,#8fd3ff)" },
+  { id: "violet", name: "Фиолет", h: 262, h2: 288, swatch: "linear-gradient(135deg,hsl(262,85%,58%),hsl(288,90%,70%))" },
+  { id: "ocean", name: "Океан", h: 195, h2: 175, swatch: "linear-gradient(135deg,hsl(195,85%,50%),hsl(175,90%,65%))" },
+  { id: "emerald", name: "Изумруд", h: 155, h2: 130, swatch: "linear-gradient(135deg,hsl(155,85%,42%),hsl(130,90%,62%))" },
+  { id: "sunset", name: "Закат", h: 18, h2: 340, swatch: "linear-gradient(135deg,hsl(18,90%,55%),hsl(340,90%,68%))" },
+  { id: "rose", name: "Роза", h: 335, h2: 315, swatch: "linear-gradient(135deg,hsl(335,85%,56%),hsl(315,90%,72%))" },
+  { id: "amber", name: "Янтарь", h: 38, h2: 22, swatch: "linear-gradient(135deg,hsl(38,92%,52%),hsl(22,92%,64%))" },
+  { id: "neon", name: "Неон", h: 300, h2: 180, swatch: "linear-gradient(135deg,hsl(300,95%,58%),hsl(180,95%,60%))" },
+  { id: "graphite", name: "Графит", h: 215, h2: 215, sat: 14, bgSat: 7, swatch: "linear-gradient(135deg,hsl(215,14%,48%),hsl(215,14%,76%))" },
+  { id: "midnight", name: "Полночь (OLED)", h: 225, h2: 205, dark: 0.45, swatch: "linear-gradient(135deg,#05070f,hsl(225,85%,60%))" },
+  { id: "custom", name: "Свой цвет", swatch: "conic-gradient(hsl(0,90%,60%),hsl(60,90%,60%),hsl(120,90%,55%),hsl(180,90%,55%),hsl(240,90%,65%),hsl(300,90%,65%),hsl(0,90%,60%))" },
+];
+
+const KEY = "prism.theme";
+const HUE_KEY = "prism.theme.hue";
+const SCALE_KEY = "prism.scale";
+const LITE_KEY = "prism.lite";
+const rd = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const wr = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
+export const getScale = () => Math.min(130, Math.max(85, Number(rd(SCALE_KEY)) || 100));
+export const getLite = () => rd(LITE_KEY) === "1";
+export const setScale = (v: number) => { wr(SCALE_KEY, String(v)); applyTheme(); };
+export const setLite = (on: boolean) => { wr(LITE_KEY, on ? "1" : "0"); applyTheme(); };
+
+function hsl(h: number, s: number, l: number): [number, number, number] {
+  h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
+  const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
+  return [f(0), f(8), f(4)];
+}
+const tri = (c: [number, number, number]) => c.join(",");
+const hex = (c: [number, number, number]) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("");
+
+function vars(h: number, h2: number, sat = 90, bgSat = 45, dark = 1): Record<string, string> {
+  const k = dark;
+  return {
+    "--ac": tri(hsl(h, sat, 62)), "--acl": tri(hsl(h, Math.min(sat, 100), 80)),
+    "--g1": hex(hsl(h, sat, 55)), "--g2": hex(hsl(h2, sat, 68)), "--hi": hex(hsl(h, Math.min(sat + 10, 100), 78)),
+    "--bgA": tri(hsl(h, bgSat, 16 * k)), "--bgB": tri(hsl(h, bgSat + 5, 8 * k)),
+    "--bg0": hex(hsl(h, bgSat + 5, 6 * k)), "--bg1": hex(hsl(h, bgSat, 9 * k)),
+  };
+}
+
+const ALL = ["--ac", "--acl", "--g1", "--g2", "--hi", "--bgA", "--bgB", "--bg0", "--bg1"];
+
+export const getThemeId = () => { try { return localStorage.getItem(KEY) || "default"; } catch { return "default"; } };
+export const getHue = () => { try { return Number(localStorage.getItem(HUE_KEY) ?? 210) || 210; } catch { return 210; } };
+
+export function applyTheme() {
+  document.documentElement.classList.toggle("lite", getLite());
+  // масштаб только у полного окна: панель и сфера имеют фиксированный размер
+  if (document.body.dataset.window === "full") (document.body.style as CSSStyleDeclaration & { zoom: string }).zoom = String(getScale() / 100);
+  const id = getThemeId(), root = document.documentElement.style;
+  ALL.forEach((v) => root.removeProperty(v));
+  const t = THEMES.find((x) => x.id === id);
+  if (!t || id === "default") return;
+  const v = id === "custom" ? vars(getHue(), getHue() + 30) : vars(t.h!, t.h2!, t.sat, t.bgSat, t.dark);
+  Object.entries(v).forEach(([k, val]) => root.setProperty(k, val));
+}
+
+export function setTheme(id: string, hue?: number) {
+  try {
+    localStorage.setItem(KEY, id);
+    if (hue !== undefined) localStorage.setItem(HUE_KEY, String(Math.round(hue)));
+  } catch { /* хранилище недоступно — тема действует до закрытия окна */ }
+  applyTheme();
+}
+
+export function initTheme() {
+  applyTheme();
+  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY) applyTheme(); });
+}

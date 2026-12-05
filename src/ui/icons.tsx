@@ -1,0 +1,36 @@
+import type { ReactNode } from "react";
+
+const I = ({ children, fill = false, size = 20 }: { children: ReactNode; fill?: boolean; size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill={fill ? "currentColor" : "none"} stroke={fill ? "none" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+
+export const Chat = () => <I><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" /></I>;
+export const Clock = () => <I><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></I>;
+export const Info = () => <I><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></I>;
+export const Plus = () => <I size={18}><path d="M12 5v14M5 12h14" /></I>;
+export const Search = () => <I size={18}><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></I>;
+export const Send = () => <I size={22}><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" /></I>;
+export const Stop = () => <I size={20} fill><rect x="6" y="6" width="12" height="12" rx="2.5" /></I>;
+export const Trash = () => <I size={16}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></I>;
+export const Bolt = () => <I size={16} fill><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></I>;
+export const Globe = () => <I size={20}><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" /></I>;
+export const Spark = () => (
+  <I size={22} fill>
+    <path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4L12 2z" />
+    <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" opacity=".7" />
+  </I>
+);
+export const Code = () => <I size={20}><path d="M16 18l6-6-6-6M8 6l-6 6 6 6" /></I>;
+export const Doc = () => <I size={20}><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></I>;
+export const Pen = () => <I size={20}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></I>;
+export const Min = () => <I size={16}><path d="M5 12h14" /></I>;
+export const Max = () => <I size={14}><rect x="5" y="5" width="14" height="14" rx="1" /></I>;
+export const Close = () => <I size={16}><path d="M6 6l12 12M18 6L6 18" /></I>;
+export const Gear = () => (
+  <I>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" />
+  </I>
+);

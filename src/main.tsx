@@ -1,0 +1,39 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import Sphere from "./ui/Sphere";
+import Chat from "./ui/Chat";
+import Compact from "./ui/Compact";
+import { initTheme } from "./ui/theme";
+import "./ui/styles.css";
+
+
+const report = (m: string) => invoke("log_line", { msg: m }).catch(() => {});
+window.addEventListener("error", (e) => report(`window error: ${e.message}`));
+window.addEventListener("unhandledrejection", (e) => report(`unhandled: ${String(e.reason)}`));
+
+// Вместо пустого окна показываем текст ошибки (и пишем её в лог).
+class Boundary extends React.Component<{ children: React.ReactNode }, { err: string | null }> {
+  state = { err: null as string | null };
+  static getDerivedStateFromError(e: unknown) {
+    const text = e instanceof Error ? `${e.name}: ${e.message}\n${(e.stack ?? "").split("\n").slice(0, 8).join("\n")}` : String(e);
+    return { err: text };
+  }
+  componentDidCatch(e: unknown) {
+    report(`render error: ${e instanceof Error ? e.stack : e}`);
+  }
+  render() {
+    return this.state.err ? <pre className="fatal">{"Ошибка интерфейса:\n" + this.state.err}</pre> : this.props.children;
+  }
+}
+
+const label = getCurrentWindow().label;
+document.body.dataset.window = label;
+initTheme();
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <Boundary>{label === "panel" ? <Compact /> : label === "full" ? <Chat /> : <Sphere />}</Boundary>
+  </React.StrictMode>
+);
