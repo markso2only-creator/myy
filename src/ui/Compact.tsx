@@ -5,6 +5,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, WebMode, WEB_NEXT, WEB_LABEL } from "./api";
 import Markdown from "./Markdown";
 import TaskStrip from "./TaskStrip";
+import { useVoice, stopSpeaking } from "./voice";
+import { MicButton, VoiceStatus, VoiceToggles } from "./VoiceUi";
 
 const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
 
@@ -60,6 +62,7 @@ export default function Compact() {
   const busyRef = useRef(false);
   const expandedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const voice = useVoice((text, auto) => { if (auto) void send(text); else { setInput((cur) => (cur ? `${cur} ${text}` : text)); inputRef.current?.focus(); } });
   const bodyRef = useRef<HTMLDivElement>(null);
 
   // Окно растёт вверх (оно прозрачное), затем плавно раскрывается содержимое.
@@ -122,9 +125,10 @@ export default function Compact() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [stream, answer, err, menu, lastUser]);
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (override?: unknown) => {
+    const text = (typeof override === "string" ? override : input).trim();
     if (!text || busy) return;
+    stopSpeaking();
     setMenu(false);
     setErr(null);
     setNotice(null);
@@ -144,6 +148,7 @@ export default function Compact() {
       }
       const out = await api.send(id, text);
       setAnswer(out.assistant?.content ?? null);
+      if (out.assistant) void voice.onAnswer(out.assistant.content);
       if (out.error) {
         setErr({ text: out.error, settings: out.error_kind !== null && SETTINGS_KINDS.includes(out.error_kind) });
       }
@@ -277,16 +282,19 @@ export default function Compact() {
           {busy ? (
             <button className="cp-send stop" onClick={() => api.stop().catch(() => {})} aria-label="Остановить генерацию" title="Остановить"><StopIcon /></button>
           ) : (
-            <button className="cp-send" onClick={send} disabled={!input.trim()} aria-label="Отправить" title="Отправить"><ArrowUp /></button>
+            <button className="cp-send" onClick={() => void send()} disabled={!input.trim()} aria-label="Отправить" title="Отправить"><ArrowUp /></button>
           )}
         </div>
 
+        <VoiceStatus v={voice} />
         <TaskStrip />
 
         <div className="cp-actions">
           <button className={`cp-icon${menu ? " on" : ""}`} onClick={toggleMenu} aria-label="Дополнительные функции" title="Дополнительные функции"><Sparkle /></button>
           <button className="cp-icon" onClick={() => openFull("settings")} aria-label="Настройки" title="Настройки"><Gear /></button>
           <button className={`cp-icon${webMode === "on" ? " on" : ""}${webMode === "auto" ? " auto" : ""}`} onClick={toggleWeb} aria-pressed={webMode === "on"} aria-label="Поиск в интернете" title={`Поиск в интернете — ${WEB_LABEL[webMode]}`}><Globe /></button>
+          <MicButton v={voice} className="cp-icon" />
+          <VoiceToggles v={voice} className="cp-icon" />
           <button className="cp-full" onClick={() => openFull("chat")}><Expand />Открыть полную версию</button>
         </div>
       </div>

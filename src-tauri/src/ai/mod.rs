@@ -2,17 +2,13 @@
 //! Если включён поиск в интернете, найденные материалы добавляются в запрос к модели.
 
 pub mod agent;
-pub mod catalog;
 pub mod config;
-pub mod download;
-pub mod engine;
-pub mod llamacpp;
 pub mod memory;
 pub mod ollama;
 pub mod planner;
+pub mod multi;
 pub mod providers;
 pub mod router;
-pub mod sysinfo;
 mod web;
 
 use serde::Serialize;
@@ -149,8 +145,36 @@ pub async fn send_message(
         agent::Intent::Task(_) | agent::Intent::Chat => {}
     }
 
+    if cfg.model.trim().is_empty() {
+        return fail(&app, user, "Не выбрана локальная модель. Откройте настройки и выберите или скачайте модель.", "no_model");
+    }
+
+    // Smart Router: режим, приватность облака, резервная модель.
+    let route = match router::route(
+        &app.state::<History>(),
+        cfg,
+        &text,
+        decision.research,
+        matches!(decision.intent, agent::Intent::Task(_)),
+    ) {
+        Ok(r) => r,
+        Err(msg) => return fail(&app, user, &msg, "cloud_blocked"),
+    };
+    let router::Route { cfg, reason, fallback } = route;
+    let cloud = router::cfg_is_cloud(&cfg);
+    {
+        let info = router::RouterInfo { conversation_id, model: providers::display_name(&cfg.model), cloud, reason: reason.clone() };
+        router::remember(&info);
+        let _ = app.emit("router-info", info);
+    }
+    if let Some(r) = &reason {
+        let _ = app.emit("ai-status", StatusMsg { conversation_id, text: r.clone() });
+    }
+    // Память PRISM уходит облачной модели только с отдельного разрешения.
+    let memory_ok = !cloud || router::load(&app.state::<History>()).cloud_memory;
+
     // Релевантные воспоминания (и, если пользователь ссылается на прошлое, фрагменты старых чатов).
-    let (memories, old_chats) = if decision.use_memory {
+    let (memories, old_chats) = if decision.use_memory && memory_ok {
         let h = app.state::<History>();
         h.with_conn(|c| {
             let m = memory::search(c, &text, 3).unwrap_or_default();
@@ -182,12 +206,7 @@ pub async fn send_message(
     // Если кнопка выключена, автоматически ищем только изменчивую информацию.
     // Решение о поиске принимает Agent Core (auto — только изменчивое; on — всегда, кроме болтовни; off — никогда).
     let auto_web = decision.auto_web;
-    // В режиме «Офлайн» запросы в интернет (в том числе веб-поиск) не выполняются.
-    let offline = {
-        let h = app.state::<History>();
-        router::mode(&h) == router::Mode::Offline
-    };
-    let search_web = decision.search_web && !offline;
+    let search_web = decision.search_web;
     let mut sources: Vec<web::Source> = Vec::new();
     let mut notice = String::new();
     if search_web {
@@ -249,27 +268,39 @@ pub async fn send_message(
     let mut first = true;
     let app2 = app.clone();
     let max_tokens = if deep { 700 } else { 450 };
-    let routed = router::chat(&app, &cfg, messages, num_ctx, max_tokens, &cancel, |d| {
+    let got = std::cell::Cell::new(false);
+    let mut on = |d: &str| {
+        got.set(true);
         if first {
             first = false;
             floating_widget::emit_state(&app2, "speaking");
         }
         full.push_str(d);
         let _ = app2.emit("ai-chunk", Chunk { conversation_id, delta: d.to_string() });
-    })
-    .await;
-    let res = routed.res;
-    let used_name = routed.used.as_ref().map(|b| b.label()).unwrap_or_else(|| providers::display_name(&cfg.model));
-    if let Some(n) = &routed.notice {
-        storage::log(&app, &format!("маршрут: {n}"));
+    };
+    let mut cfg = cfg;
+    let mut res = providers::chat(&cfg, messages.clone(), num_ctx, max_tokens, &cancel, &mut on).await;
+    // Основная модель недоступна и ничего не ответила — пробуем резервную.
+    let failed = match &res {
+        Err(e) => Some(e.msg.chars().take(80).collect::<String>()),
+        _ => None,
+    };
+    if let (Some(err), Some(fb), false) = (failed, fallback, got.get()) {
+        let why = format!("Резерв: «{}» недоступна ({}), отвечает «{}»", providers::display_name(&cfg.model), err, providers::display_name(&fb.model));
+        let info = router::RouterInfo { conversation_id, model: providers::display_name(&fb.model), cloud: router::cfg_is_cloud(&fb), reason: Some(why.clone()) };
+        router::remember(&info);
+        let _ = app.emit("router-info", info);
+        let _ = app.emit("ai-status", StatusMsg { conversation_id, text: why });
+        cfg = fb;
+        res = providers::chat(&cfg, messages, num_ctx, max_tokens, &cancel, &mut on).await;
     }
 
     app.state::<Generation>().0.lock().unwrap().take();
-    storage::log(&app, &format!("ответ: модель {}, {}", used_name, ollama::take_stats()));
+    storage::log(&app, &format!("ответ: модель {}, {}", cfg.model, ollama::take_stats()));
     let metrics = ollama::take_metrics();
     if matches!(res, Ok(ollama::Outcome::Done)) {
         if let Some((total_ms, prompt_tokens, gen_tokens, eval_ms)) = metrics {
-            stats::record(&app, &used_name, &stats::Sample { total_ms, prompt_tokens, gen_tokens, eval_ms });
+            stats::record(&app, &providers::display_name(&cfg.model), &stats::Sample { total_ms, prompt_tokens, gen_tokens, eval_ms });
         }
     }
 
@@ -313,8 +344,8 @@ pub async fn warmup_model(app: AppHandle) -> Result<(), String> {
         let h = app.state::<History>();
         config::load(&h)
     };
-    if cfg.model.trim().is_empty() || cfg.remote.is_some() || cfg.model.starts_with(llamacpp::GGUF_PREFIX) {
-        return Ok(()); // облачной и встроенной (ленивый запуск) моделям прогрев Ollama не нужен
+    if cfg.model.trim().is_empty() || cfg.remote.is_some() {
+        return Ok(()); // облачной модели прогрев не нужен
     }
     // Ollama при автозапуске Windows поднимается позже PRISM: ждём её до ~90 с,
     // иначе первый ответ платит за холодную загрузку модели (десятки секунд).

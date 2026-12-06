@@ -24,8 +24,6 @@ struct Stored {
     name: String,
     base_url: String,
     enabled: Vec<String>,
-    /// Пользователь разрешил отправлять свои сообщения этому провайдеру (и согласен с возможной платой).
-    consent: bool,
 }
 
 #[derive(Serialize)]
@@ -35,9 +33,6 @@ pub struct ProviderInfo {
     pub base_url: String,
     pub has_key: bool,
     pub enabled: Vec<String>,
-    pub consent: bool,
-    /// Локальный сервер (http://localhost…): данные не покидают компьютер, согласие не требуется.
-    pub local: bool,
 }
 
 /// Всё нужное для запроса к облаку; в интерфейс не отдаётся (serde(skip) в AiSettings).
@@ -47,8 +42,6 @@ pub struct Remote {
     pub api_key: String,
     pub model: String,
     pub label: String,
-    /// Разрешена ли отправка данных этому провайдеру (для локальных серверов всегда true).
-    pub consent: bool,
 }
 
 // ---------- хранилище ключей ----------
@@ -101,8 +94,6 @@ fn info(p: &Stored) -> ProviderInfo {
         base_url: p.base_url.clone(),
         has_key: secret::get(&p.id).is_some(),
         enabled: p.enabled.clone(),
-        consent: p.consent,
-        local: is_local(&p.base_url),
     }
 }
 
@@ -143,7 +134,6 @@ pub fn resolve(h: &History, model: &str) -> Option<Remote> {
         api_key: secret::get(id).unwrap_or_default(),
         model: m.to_string(),
         label: format!("{m} ({})", p.name),
-        consent: p.consent || is_local(&p.base_url),
     })
 }
 
@@ -169,7 +159,6 @@ pub fn provider_save(
     name: String,
     base_url: String,
     api_key: Option<String>,
-    consent: Option<bool>,
 ) -> Result<ProviderInfo, String> {
     let name = name.trim().to_string();
     let base_url = base_url.trim().trim_end_matches('/').to_string();
@@ -204,7 +193,6 @@ pub fn provider_save(
         name,
         base_url,
         enabled: list.iter().find(|p| p.id == id).map(|p| p.enabled.clone()).unwrap_or_default(),
-        consent: consent.unwrap_or_else(|| list.iter().find(|p| p.id == id).map(|p| p.consent).unwrap_or(false)),
     };
     match list.iter_mut().find(|p| p.id == id) {
         Some(p) => *p = entry.clone(),
@@ -234,22 +222,11 @@ pub fn provider_set_enabled(h: State<'_, History>, id: String, models: Vec<Strin
     save_list(&h, &list)
 }
 
-/// Разрешить или запретить отправку сообщений провайдеру.
-#[tauri::command]
-pub fn provider_set_consent(h: State<'_, History>, id: String, consent: bool) -> Result<(), String> {
-    let mut list = load_list(&h);
-    let p = list.iter_mut().find(|p| p.id == id).ok_or("Провайдер не найден")?;
-    p.consent = consent;
-    save_list(&h, &list)
-}
-
-/// Клиент для API; локальные http-серверы (LM Studio, llama.cpp) никогда не идут через прокси.
-fn http_for(base_url: &str) -> Result<reqwest::Client, String> {
-    let mut b = reqwest::Client::builder().connect_timeout(Duration::from_secs(10));
-    if base_url.starts_with("http://") {
-        b = b.no_proxy();
-    }
-    b.build().map_err(|e| e.to_string())
+fn http() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())
 }
 
 fn auth(rb: reqwest::RequestBuilder, key: &str) -> reqwest::RequestBuilder {
@@ -270,43 +247,31 @@ fn api_error(code: u16, body: &str) -> String {
     match code {
         401 | 403 => format!("Провайдер отклонил ключ ({code}). Проверьте API-ключ в настройках."),
         404 => format!("Не найдено ({code}). Проверьте адрес API и название модели. {msg}"),
-        402 => format!("Недостаточно средств на счёте провайдера (402). {msg}"),
         429 => format!("Лимит запросов или баланс провайдера исчерпан (429). {msg}"),
-        500..=599 => format!("Сервис провайдера временно недоступен ({code}). Попробуйте позже. {msg}"),
         _ if msg.is_empty() => format!("Ошибка провайдера ({code})"),
         _ => format!("Ошибка провайдера ({code}): {msg}"),
     }
 }
 
-fn with_retry(msg: String, code: u16, retry: Option<String>) -> String {
-    match (code, retry.and_then(|s| s.trim().parse::<u64>().ok())) {
-        (429 | 503, Some(sec)) => format!("{msg} Повторите через {sec} с."),
-        _ => msg,
-    }
-}
-
-/// Ключ не должен попасть в сообщение об ошибке, даже если провайдер вернул его в тексте.
-fn scrub(s: String, key: &str) -> String {
-    if key.len() >= 8 { s.replace(key, "***") } else { s }
-}
-
-fn provider_creds(h: &History, id: &str) -> Result<(String, String), String> {
-    let p = load_list(h).into_iter().find(|p| p.id == id).ok_or("Провайдер не найден")?;
-    Ok((p.base_url.trim_end_matches('/').to_string(), secret::get(id).unwrap_or_default()))
-}
-
 /// Список моделей, который провайдер сообщает сам (GET {base}/models).
-async fn fetch_models(base: &str, key: &str) -> Result<Vec<String>, String> {
-    let c = http_for(base)?;
-    let resp = tokio::time::timeout(Duration::from_secs(20), auth(c.get(format!("{base}/models")), key).send())
-        .await
-        .map_err(|_| "Провайдер не отвечает (таймаут)".to_string())?
-        .map_err(|e| format!("Нет связи с провайдером: {}", e.without_url()))?;
+#[tauri::command]
+pub async fn provider_models(h: State<'_, History>, id: String) -> Result<Vec<String>, String> {
+    let (base, key) = {
+        let p = load_list(&h).into_iter().find(|p| p.id == id).ok_or("Провайдер не найден")?;
+        (p.base_url.trim_end_matches('/').to_string(), secret::get(&id).unwrap_or_default())
+    };
+    let c = http()?;
+    let resp = tokio::time::timeout(
+        Duration::from_secs(20),
+        auth(c.get(format!("{base}/models")), &key).send(),
+    )
+    .await
+    .map_err(|_| "Провайдер не отвечает (таймаут)".to_string())?
+    .map_err(|e| format!("Нет связи с провайдером: {}", e.without_url()))?;
     let code = resp.status().as_u16();
-    let retry = resp.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
     let body = resp.text().await.map_err(|e| e.to_string())?;
     if !(200..300).contains(&code) {
-        return Err(scrub(with_retry(api_error(code, &body), code, retry), key));
+        return Err(api_error(code, &body));
     }
     let v: Value = serde_json::from_str(&body).map_err(|_| "Провайдер вернул не JSON".to_string())?;
     // Обычно {"data":[{"id":..}]}; у некоторых — сразу массив.
@@ -321,49 +286,36 @@ async fn fetch_models(base: &str, key: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-#[tauri::command]
-pub async fn provider_models(h: State<'_, History>, id: String) -> Result<Vec<String>, String> {
-    let (base, key) = provider_creds(&h, &id)?;
-    fetch_models(&base, &key).await
-}
-
-#[derive(Serialize)]
-pub struct ProviderTest {
-    pub models: usize,
-    pub ms: u64,
-}
-
-/// Проверка подключения: адрес доступен, ключ принят, провайдер отвечает. Чат-запросов не делает,
-/// поэтому ничего не стоит.
-#[tauri::command]
-pub async fn provider_test(h: State<'_, History>, id: String) -> Result<ProviderTest, String> {
-    let (base, key) = provider_creds(&h, &id)?;
-    let started = Instant::now();
-    let models = fetch_models(&base, &key).await?;
-    Ok(ProviderTest { models: models.len(), ms: started.elapsed().as_millis() as u64 })
-}
-
 // ---------- чат ----------
-/// Единая точка вызова (совместимость): движок выбирается по настройкам, см. `engine::backend_for`.
+/// Единая точка вызова: облако, если выбрана `remote::` модель, иначе локальный Ollama.
 pub async fn chat<F: FnMut(&str)>(
     cfg: &AiSettings,
     messages: Vec<Value>,
     num_ctx: u32,
     max_tokens: u32,
     cancel: &Notify,
-    on_delta: F,
+    mut on_delta: F,
 ) -> Result<Outcome, AiErr> {
-    super::engine::backend_for(cfg).chat(messages, num_ctx, max_tokens, cancel, on_delta).await
+    match &cfg.remote {
+        None => ollama::stream_chat(&cfg.host, &cfg.model, messages, num_ctx, max_tokens, cancel, on_delta).await,
+        Some(r) => {
+            tokio::select! {
+                biased;
+                _ = cancel.notified() => Ok(Outcome::Cancelled),
+                res = remote_chat(r, messages, max_tokens, &mut on_delta) => res,
+            }
+        }
+    }
 }
 
-pub async fn remote_chat<F: FnMut(&str)>(
+async fn remote_chat<F: FnMut(&str)>(
     r: &Remote,
     messages: Vec<Value>,
     max_tokens: u32,
     on_delta: &mut F,
 ) -> Result<Outcome, AiErr> {
     let e = |m: String| AiErr::new("api", m);
-    let c = http_for(&r.base_url).map_err(&e)?;
+    let c = http().map_err(&e)?;
     let mut body = json!({
         "model": r.model,
         "messages": messages,
@@ -386,18 +338,15 @@ pub async fn remote_chat<F: FnMut(&str)>(
             break;
         }
         let code = rs.status().as_u16();
-        let retry = rs.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
         let text = rs.text().await.unwrap_or_default();
         let low = text.to_lowercase();
-        // Mistral и часть других провайдеров отвечают на неизвестные поля кодом 422, а не 400.
-        let bad_req = code == 400 || code == 422;
-        if bad_req && low.contains("max_completion_tokens") && body.get("max_tokens").is_some() {
+        if code == 400 && low.contains("max_completion_tokens") && body.get("max_tokens").is_some() {
             body.as_object_mut().map(|o| o.remove("max_tokens"));
             body["max_completion_tokens"] = json!(max_tokens);
-        } else if bad_req && low.contains("stream_options") && body.get("stream_options").is_some() {
+        } else if code == 400 && low.contains("stream_options") && body.get("stream_options").is_some() {
             body.as_object_mut().map(|o| o.remove("stream_options"));
         } else {
-            return Err(e(scrub(with_retry(api_error(code, &text), code, retry), &r.api_key)));
+            return Err(e(api_error(code, &text)));
         }
     }
     let resp = resp.ok_or_else(|| e("Провайдер не принял запрос".into()))?;
@@ -425,7 +374,7 @@ pub async fn remote_chat<F: FnMut(&str)>(
             }
             let Ok(v) = serde_json::from_str::<Value>(data) else { continue };
             if let Some(msg) = v.pointer("/error/message").and_then(Value::as_str) {
-                return Err(e(scrub(format!("Ошибка провайдера: {msg}"), &r.api_key)));
+                return Err(e(format!("Ошибка провайдера: {msg}")));
             }
             if let Some(u) = v.get("usage").filter(|u| u.is_object()) {
                 prompt_tokens = u.get("prompt_tokens").and_then(Value::as_i64).unwrap_or(prompt_tokens);
@@ -468,16 +417,27 @@ mod tests {
     }
 
     #[test]
-    fn retry_and_scrub() {
-        assert!(with_retry("x".into(), 429, Some("12".into())).contains("12 с"));
-        assert_eq!(with_retry("x".into(), 429, Some("Wed, 21 Oct".into())), "x");
-        assert_eq!(scrub("bad key sk-secret-123456".into(), "sk-secret-123456"), "bad key ***");
-        assert_eq!(scrub("abc".into(), "abc"), "abc"); // слишком короткий ключ не трогаем
-    }
-
-    #[test]
     fn error_texts() {
         assert!(api_error(401, "{}").contains("ключ"));
         assert!(api_error(500, r#"{"error":{"message":"boom"}}"#).contains("boom"));
     }
+}
+
+/// Регистрирует локального OpenAI-совместимого провайдера (llama.cpp) и включает в нём модель.
+/// Возвращает строку модели для выбора в PRISM.
+pub fn ensure_local(h: &History, id: &str, name: &str, base_url: &str, model: &str) -> Result<String, String> {
+    if !valid_url(base_url) {
+        return Err("Некорректный адрес локального сервера".into());
+    }
+    let mut list = load_list(h);
+    match list.iter_mut().find(|p| p.id == id) {
+        Some(p) => {
+            p.base_url = base_url.to_string();
+            p.enabled.retain(|m| m != model);
+            p.enabled.push(model.to_string());
+        }
+        None => list.push(Stored { id: id.into(), name: name.into(), base_url: base_url.into(), enabled: vec![model.to_string()] }),
+    }
+    save_list(h, &list)?;
+    Ok(format!("{PREFIX}{id}::{model}"))
 }

@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
+import { useVoice, stopSpeaking } from "./voice";
+import { MicButton, VoiceStatus, VoiceToggles } from "./VoiceUi";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, Conversation, Message, OllamaStatus, ProviderInfo, WebMode, WEB_NEXT, WEB_LABEL, REMOTE_PREFIX, isRemote } from "./api";
+import { api, Conversation, Message, OllamaStatus, ProviderInfo, RouterInfo, WebMode, WEB_NEXT, WEB_LABEL, REMOTE_PREFIX, isRemote } from "./api";
 import Markdown from "./Markdown";
 import Settings from "./Settings";
 import Dashboard from "./Dashboard";
+import Models from "./Models";
+import RouterPage from "./RouterPage";
+import MultiAI from "./MultiAI";
+import Setup from "./Setup";
 import TaskStrip from "./TaskStrip";
 import * as Ic from "./icons";
 
 interface UiMsg { key: string; role: "user" | "assistant" | "error"; content: string; toSettings?: boolean }
-type View = "chat" | "history" | "stats" | "settings" | "info";
+type View = "chat" | "history" | "stats" | "models" | "router" | "multi" | "settings" | "info";
 
 const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
 const toUi = (m: Message): UiMsg => ({ key: `m${m.id}`, role: m.role, content: m.content });
@@ -25,6 +32,9 @@ const fmtTime = (sec: number) => {
 const NAV: { id: View; label: string; icon: JSX.Element }[] = [
   { id: "chat", label: "Чаты", icon: <Ic.Chat /> },
   { id: "history", label: "История", icon: <Ic.Clock /> },
+  { id: "models", label: "Модели", icon: <Ic.Cube /> },
+  { id: "router", label: "Роутер", icon: <Ic.Route /> },
+  { id: "multi", label: "Multi-AI", icon: <Ic.Multi /> },
   { id: "stats", label: "Статистика", icon: <Ic.Chart /> },
   { id: "settings", label: "Настройки", icon: <Ic.Gear /> },
   { id: "info", label: "Информация", icon: <Ic.Info /> },
@@ -65,12 +75,32 @@ export default function Chat() {
   const [oll, setOll] = useState<OllamaStatus | null>(null);
   const [model, setModel] = useState("");
   const [provs, setProvs] = useState<ProviderInfo[]>([]);
+  const [route, setRoute] = useState<RouterInfo | null>(null);
+  const [showSetup, setShowSetup] = useState(false);
+
+  // Мастер первого запуска: показываем один раз; тем, кто уже настроил модель, не мешаем.
+  useEffect(() => {
+    (async () => {
+      try {
+        if (await api.setupDone()) return;
+        const cur = await api.settings();
+        if (cur.model.trim()) { await api.setupSet(true); return; }
+        setShowSetup(true);
+      } catch { /* мастер не критичен */ }
+    })();
+    const open = () => setShowSetup(true);
+    window.addEventListener("prism-setup", open);
+    return () => window.removeEventListener("prism-setup", open);
+  }, []);
   const [webMode, setWebMode] = useState<WebMode>("auto");
   const webOn = webMode === "on";
   const [confirmClear, setConfirmClear] = useState(false);
   const [copied, setCopied] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [appVer, setAppVer] = useState("");
+  useEffect(() => { getVersion().then(setAppVer).catch(() => {}); }, []);
+  const voice = useVoice((text, auto) => { if (auto) void send(text); else { setInput((cur) => (cur ? `${cur} ${text}` : text)); inputRef.current?.focus(); } });
   const cidRef = useRef<number | null>(null);
   const busyRef = useRef(false);
 
@@ -130,8 +160,9 @@ export default function Chat() {
     // Статус обновляем реже и только когда окно видно (меньше нагрузки и обращений к Ollama).
     const t = setInterval(() => { if (document.visibilityState === "visible") void checkStatus(); }, 15000);
     const onProv = () => void checkStatus();
+    const unRoute = listen<RouterInfo>("router-info", (e) => setRoute(e.payload));
     window.addEventListener("prism-providers", onProv);
-    return () => { clearInterval(t); window.removeEventListener("prism-providers", onProv); };
+    return () => { clearInterval(t); window.removeEventListener("prism-providers", onProv); void unRoute.then((f) => f()); };
   }, [refresh, open, checkStatus]);
 
   // Планировщик закончил задачу: показываем результат в чате.
@@ -187,9 +218,10 @@ export default function Chat() {
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   }, [input, view]);
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (override?: unknown) => {
+    const text = (typeof override === "string" ? override : input).trim();
     if (!text || busy) return;
+    stopSpeaking();
     busyRef.current = true;
     setBusy(true);
     setInput("");
@@ -214,6 +246,7 @@ export default function Chat() {
           : []),
       ]);
       void refresh();
+      if (out.assistant) void voice.onAnswer(out.assistant.content);
     } catch (e) {
       addError(e);
     } finally {
@@ -322,6 +355,7 @@ export default function Chat() {
 
   return (
     <div className="app">
+      {showSetup && <Setup onClose={() => { setShowSetup(false); void checkStatus(); }} />}
       <aside className="side">
         <div className="side-top" data-tauri-drag-region>
           <img className="logo" src="/logo.png" alt="" draggable={false} />
@@ -380,6 +414,11 @@ export default function Chat() {
             </div>
           </div>
           <div className="tb-tools">
+            {(() => {
+              const pc = provs.find((p) => model.startsWith(`${REMOTE_PREFIX}${p.id}::`));
+              const cloud = route ? route.cloud : !!pc && pc.base_url.startsWith("https://");
+              return <span className={`pill ${cloud ? "cloud" : "local"}`} title={route?.reason ?? (cloud ? "Запросы уходят облачному провайдеру" : "Ответ считается на этом компьютере")}>{cloud ? "CLOUD" : "LOCAL"}</span>;
+            })()}
             {((oll?.state === "running" && oll.models.length > 0) || provs.some((p) => p.enabled.length > 0)) && (
               <select className="model-quick" value={model} title="Быстрая смена модели" onChange={(e) => void switchModel(e.target.value)} disabled={busy}>
                 {!(oll?.models.some((m) => m.name === model) || provs.some((p) => p.enabled.some((m) => `${REMOTE_PREFIX}${p.id}::${m}` === model))) && <option value={model}>{model ? model.replace(REMOTE_PREFIX, "").replace("::", " · ") : "модель не выбрана"}</option>}
@@ -406,14 +445,17 @@ export default function Chat() {
 
         <div className="content">
           {view === "stats" && <Dashboard />}
+          {view === "models" && <Models />}
+          {view === "router" && <RouterPage />}
+          {view === "multi" && <MultiAI />}
           {view === "settings" && <Settings onBack={() => setView("chat")} onSaved={onSettingsSaved} />}
 
           {view === "info" && (
             <div className="info">
-              <h2>PRISM v1.0</h2>
+              <h2>PRISM {appVer ? `v${appVer}` : ""}</h2>
               <p>Локальный ИИ-помощник для Windows. Ответы генерирует модель на вашем компьютере через Ollama, без облака и ключей.</p>
               <ul>
-                <li><b>Сборка PRISM:</b> v8 (если видите «v8» — запущена новая версия)</li>
+                <li><b>Версия PRISM:</b> {appVer || "…"}</li>
                 <li><b>Ollama:</b> {oll ? (oll.state === "running" ? `работает${oll.version ? `, версия ${oll.version}` : ""}` : oll.state === "not_running" ? "установлен, не запущен" : "не установлен") : "проверка…"}</li>
                 <li><b>Модель:</b> {model || "не выбрана"}</li>
                 <li><b>Данные:</b> история и настройки хранятся только на этом компьютере (SQLite).</li>
@@ -486,6 +528,8 @@ export default function Chat() {
                   >
                     <Ic.Globe />
                   </button>
+                  <MicButton v={voice} />
+                  <VoiceToggles v={voice} />
                   <textarea
                     ref={inputRef}
                     rows={1}
@@ -502,9 +546,10 @@ export default function Chat() {
                   {busy ? (
                     <button className="send2 stop" onClick={stop} aria-label="Остановить" title="Остановить"><Ic.Stop /></button>
                   ) : (
-                    <button className="send2" onClick={send} disabled={!input.trim()} aria-label="Отправить" title="Отправить"><Ic.Send /></button>
+                    <button className="send2" onClick={() => void send()} disabled={!input.trim()} aria-label="Отправить" title="Отправить"><Ic.Send /></button>
                   )}
                 </div>
+                <VoiceStatus v={voice} />
                 <TaskStrip />
                 {webOn && <div className="webhint">Поиск в интернете включён: текст вопроса отправляется в DuckDuckGo, история чата — нет.</div>}
               </div>

@@ -284,26 +284,6 @@ async fn chat_inner<F: FnMut(&str)>(
     .await
 }
 
-/// Удаление установленной модели из Ollama.
-pub async fn delete_model(host: &str, name: &str) -> Result<(), AiErr> {
-    let c = client(5)?;
-    let r = c
-        .delete(url(host, "api/delete"))
-        .json(&json!({ "model": name, "name": name }))
-        .send()
-        .await
-        .map_err(conn_err)?;
-    let code = r.status().as_u16();
-    if r.status().is_success() {
-        return Ok(());
-    }
-    if code == 404 {
-        return Err(AiErr::new("model_missing", format!("Модель «{name}» уже удалена")));
-    }
-    let text = error_text(r).await;
-    Err(AiErr::new("api", if text.is_empty() { format!("Ошибка Ollama ({code})") } else { text }))
-}
-
 /// Скачивание модели по явной команде пользователя.
 pub async fn pull<F: FnMut(PullProgress)>(
     host: &str,

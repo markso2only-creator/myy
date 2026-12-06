@@ -1,9 +1,12 @@
 mod ai;
 mod autostart;
 mod floating_widget;
+mod models;
 mod stats;
 mod storage;
 mod tray;
+mod util;
+mod voice;
 
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
@@ -75,26 +78,31 @@ pub fn run() {
             ai::memory::memory_update,
             ai::memory::memory_delete,
             ai::memory::memory_clear,
+            models::system_info,
+            models::setup_done,
+            models::setup_set,
+            models::install_ollama,
+            models::ollama_delete,
+            models::gguf_list,
+            models::gguf_delete,
+            models::gguf_cancel,
+            models::gguf_download,
+            models::gguf_verify,
+            models::gguf_import,
+            models::llamacpp_get,
+            models::llamacpp_set,
+            models::llamacpp_start,
+            models::llamacpp_stop,
+            ai::router::router_get,
+            ai::router::router_save,
+            ai::router::router_last,
+            ai::multi::multi_ask,
+            ai::multi::multi_stop,
             ai::providers::providers_list,
             ai::providers::provider_save,
             ai::providers::provider_delete,
             ai::providers::provider_set_enabled,
             ai::providers::provider_models,
-            ai::providers::provider_test,
-            ai::providers::provider_set_consent,
-            ai::engine::engine_info,
-            ai::router::engine_get_config,
-            ai::router::engine_set_mode,
-            ai::router::engine_set_defaults,
-            ai::router::engine_check,
-            ai::catalog::catalog_list,
-            ai::sysinfo::system_info,
-            ai::llamacpp::llama_status,
-            ai::llamacpp::llama_stop,
-            ai::llamacpp::llama_delete_model,
-            ai::llamacpp::llama_download_model,
-            ai::llamacpp::llama_install_runtime,
-            ai::config::ollama_delete_model,
             ai::config::get_settings,
             ai::config::save_settings,
             ai::config::ollama_status,
@@ -105,6 +113,11 @@ pub fn run() {
             ai::config::set_web,
             ai::config::get_web_mode,
             ai::config::set_web_mode,
+            voice::voice_get,
+            voice::voice_set,
+            voice::voice_model_delete,
+            voice::voice_recognizers,
+            voice::voice_transcribe,
             log_line,
         ])
         .setup(|app| {
@@ -113,13 +126,16 @@ pub fn run() {
 
             let handle = app.handle();
             storage::init(handle);
-            ai::llamacpp::init(handle);
             app.manage(ai::Generation::default());
+            app.manage(ai::multi::MultiCtl::default());
+            app.manage(models::GgufCtl::default());
+            app.manage(models::LlamaProc::default());
             app.manage(ai::planner::Planner::default());
             app.manage(ai::config::Pulls::default());
             app.manage(floating_widget::FullView::default());
-            storage::log(handle, "start build-v9s3 (themes, warmup-wait, speed log)");
+            storage::log(handle, "start PRISM v16");
 
+            voice::cleanup_tmp(handle);
             autostart::ensure_on_start(handle);
 
             // Прогрев модели в фоне: первый ответ не ждёт загрузки в видеопамять.
@@ -135,10 +151,10 @@ pub fn run() {
         .on_window_event(floating_widget::on_window_event)
         .build(tauri::generate_context!())
         .expect("error while building PRISM Desktop")
-        .run(|_app, event| {
-            // Встроенный движок не должен оставаться в памяти после выхода.
+        .run(|app, event| {
+            // llama-server не должен остаться работать после выхода из PRISM
             if let tauri::RunEvent::Exit = event {
-                ai::llamacpp::shutdown();
+                app.state::<models::LlamaProc>().kill();
             }
         });
 }

@@ -10,6 +10,9 @@ export const Chat = () => <I><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h1
 export const Clock = () => <I><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></I>;
 export const Info = () => <I><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></I>;
 export const Chart = () => <I><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></I>;
+export const Cube = () => <I><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5" /></I>;
+export const Route = () => <I><path d="M6 4v8a4 4 0 004 4h4M18 20v-8a4 4 0 00-4-4h-4M6 4l-2 2m2-2l2 2m10 14l-2-2m2 2l2-2" /></I>;
+export const Multi = () => <I><rect x="3" y="4" width="8" height="16" rx="2" /><rect x="13" y="4" width="8" height="16" rx="2" /></I>;
 export const Plus = () => <I size={18}><path d="M12 5v14M5 12h14" /></I>;
 export const Search = () => <I size={18}><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></I>;
 export const Send = () => <I size={22}><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" /></I>;
@@ -35,3 +38,7 @@ export const Gear = () => (
     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" />
   </I>
 );
+export const Mic = () => <I size={20}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></I>;
+export const Speaker = () => <I size={20}><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /></I>;
+export const Image = () => <I size={20}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 9" /></I>;
+export const Wave = () => <I size={20}><path d="M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4M21 12h0" /></I>;

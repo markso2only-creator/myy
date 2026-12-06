@@ -54,29 +54,29 @@ export interface StatsSummary {
   uptime_secs: number; conversations: number; messages: number; models: ModelStat[]; days: DayStat[];
 }
 
-export interface ProviderInfo { id: string; name: string; base_url: string; has_key: boolean; enabled: string[]; consent: boolean; local: boolean }
-export interface ProviderTest { models: number; ms: number }
-export interface EngineInfo { kind: "local" | "cloud"; model: string; configured: boolean }
-export interface CatalogModel {
-  id: string; title: string; group: "fast" | "balance" | "code" | "think" | "heavy"; purpose: string;
-  ollama: string | null; gguf: { repo: string; file: string } | null;
-  size_gb: number; ram_gb: number; license: string;
-}
-export interface SysInfo { ram_total_mb: number; ram_free_mb: number; disk_free_mb: number; cpu_threads: number }
-export interface GgufModel { file: string; size: number }
-export interface LlamaStatus {
-  runtime_installed: boolean; runtime_version: string | null; models: GgufModel[]; models_dir: string; running: string | null;
-}
-export interface PullProgress { name: string; status: string; total: number; completed: number }
-export type EngineMode = "auto" | "offline" | "online" | "manual";
-export interface EngineConfig { mode: EngineMode; local_default: string; cloud_default: string }
-export interface EngineUsed { kind: "local" | "cloud"; model: string; switched: boolean; notice: string | null }
-export interface EngineHealth { internet: boolean; cloud_cooldown: boolean }
-export const GGUF_PREFIX = "gguf::";
+export interface ProviderInfo { id: string; name: string; base_url: string; has_key: boolean; enabled: string[] }
 export const REMOTE_PREFIX = "remote::";
 export const isRemote = (m: string) => m.startsWith(REMOTE_PREFIX);
 
+export interface DiskInfo { mount: string; free: number; total: number }
+export interface SystemInfo { ram_total: number; cpu: string; cores: number; disks: DiskInfo[]; models_dir: string; models_dir_free: number | null }
+export interface GgufFile { name: string; size: number; sha256: string | null }
+export interface LlamaCfg { exe: string; port: number; args: string; running: boolean; model: string }
+export interface RouterCfg {
+  mode: "manual" | "auto" | "offline" | "online"; fast: string; code: string; smart: string; online: string; fallback: string;
+  cloud_allowed: boolean; cloud_memory: boolean;
+}
+export interface RouterInfo { conversation_id: number; model: string; cloud: boolean; reason: string | null }
+
+export interface WhisperModelFile { name: string; size: number }
+export interface VoiceCfg { whisper_exe: string; whisper_model: string; models: WhisperModelFile[] }
+
 export const api = {
+  voiceGet: () => invoke<VoiceCfg>("voice_get"),
+  voiceSet: (whisperExe: string, whisperModel: string) => invoke<void>("voice_set", { whisperExe, whisperModel }),
+  voiceModelDelete: (name: string) => invoke<void>("voice_model_delete", { name }),
+  voiceRecognizers: () => invoke<string[]>("voice_recognizers"),
+  voiceTranscribe: (engine: string, lang: string, wavB64: string) => invoke<string>("voice_transcribe", { engine, lang, wavB64 }),
   conversations: () => invoke<Conversation[]>("list_conversations"),
   create: () => invoke<Conversation>("create_conversation"),
   messages: (conversationId: number) => invoke<Message[]>("get_messages", { conversationId }),
@@ -101,26 +101,31 @@ export const api = {
   taskCancel: () => invoke<void>("task_cancel"),
   taskDismiss: () => invoke<void>("task_dismiss"),
   providersList: () => invoke<ProviderInfo[]>("providers_list"),
-  providerSave: (id: string | null, name: string, baseUrl: string, apiKey: string | null, consent?: boolean) =>
-    invoke<ProviderInfo>("provider_save", { id, name, baseUrl, apiKey, consent }),
-  providerTest: (id: string) => invoke<ProviderTest>("provider_test", { id }),
-  providerSetConsent: (id: string, consent: boolean) => invoke<void>("provider_set_consent", { id, consent }),
+  providerSave: (id: string | null, name: string, baseUrl: string, apiKey: string | null) =>
+    invoke<ProviderInfo>("provider_save", { id, name, baseUrl, apiKey }),
   providerDelete: (id: string) => invoke<void>("provider_delete", { id }),
   providerSetEnabled: (id: string, models: string[]) => invoke<void>("provider_set_enabled", { id, models }),
   providerModels: (id: string) => invoke<string[]>("provider_models", { id }),
-  catalog: () => invoke<CatalogModel[]>("catalog_list"),
-  sysInfo: () => invoke<SysInfo>("system_info"),
-  llamaStatus: () => invoke<LlamaStatus>("llama_status"),
-  llamaStop: () => invoke<void>("llama_stop"),
-  llamaInstall: () => invoke<void>("llama_install_runtime"),
-  llamaDownload: (id: string) => invoke<string>("llama_download_model", { id }),
-  llamaDelete: (file: string) => invoke<void>("llama_delete_model", { file }),
-  ollamaDelete: (name: string) => invoke<void>("ollama_delete_model", { name }),
-  engineConfig: () => invoke<EngineConfig>("engine_get_config"),
-  engineSetMode: (mode: EngineMode) => invoke<string>("engine_set_mode", { mode }),
-  engineSetDefaults: (local: string, cloud: string) => invoke<void>("engine_set_defaults", { local, cloud }),
-  engineCheck: () => invoke<EngineHealth>("engine_check"),
-  engineInfo: () => invoke<EngineInfo>("engine_info"),
+  setupDone: () => invoke<boolean>("setup_done"),
+  setupSet: (done: boolean) => invoke<void>("setup_set", { done }),
+  installOllama: () => invoke<void>("install_ollama"),
+  systemInfo: () => invoke<SystemInfo>("system_info"),
+  ollamaDelete: (name: string) => invoke<void>("ollama_delete", { name }),
+  ggufList: () => invoke<GgufFile[]>("gguf_list"),
+  ggufDelete: (name: string) => invoke<void>("gguf_delete", { name }),
+  ggufCancel: () => invoke<void>("gguf_cancel"),
+  ggufDownload: (url: string, filename: string, sha256: string | null) => invoke<void>("gguf_download", { url, filename, sha256 }),
+  ggufVerify: (name: string) => invoke<string>("gguf_verify", { name }),
+  ggufImport: (file: string, model: string) => invoke<void>("gguf_import", { file, model }),
+  llamacppGet: () => invoke<LlamaCfg>("llamacpp_get"),
+  llamacppSet: (exe: string, port: number, args: string) => invoke<void>("llamacpp_set", { exe, port, args }),
+  llamacppStart: (file: string) => invoke<string>("llamacpp_start", { file }),
+  llamacppStop: () => invoke<void>("llamacpp_stop"),
+  routerGet: () => invoke<RouterCfg>("router_get"),
+  routerLast: () => invoke<RouterInfo | null>("router_last"),
+  routerSave: (cfg: RouterCfg) => invoke<void>("router_save", { cfg }),
+  multiAsk: (prompt: string, models: string[], run: number) => invoke<void>("multi_ask", { prompt, models, run }),
+  multiStop: () => invoke<void>("multi_stop"),
   statsSummary: (days: number) => invoke<StatsSummary>("stats_summary", { days }),
   statsClear: () => invoke<void>("stats_clear"),
   memoryList: () => invoke<MemoryItem[]>("memory_list"),

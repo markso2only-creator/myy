@@ -5,54 +5,10 @@ import { api, AiSettings, OllamaStatus, WebMode } from "./api";
 import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite } from "./theme";
 import Memory from "./Memory";
 import Providers from "./Providers";
+import { VoiceSettingsPanel } from "./VoiceUi";
+import { RECOMMENDED } from "./catalog";
 
 // Небольшие квантованные модели: подходят для 4 ГБ видеопамяти и 8 ГБ ОЗУ.
-const G_FAST = "⚡ Самые быстрые (слабые ПК, мгновенный отклик)";
-const G_BAL = "⚖ Баланс скорости и ума (для GTX 1050 Ti)";
-const G_CODE = "💻 Для кода";
-const G_THINK = "🧠 Рассуждающие (медленнее: думают перед ответом)";
-const G_HEAVY = "⚠ Тяжёлые (на 4 ГБ видеопамяти уйдут на процессор, будут медленными)";
-const RECOMMENDED = [
-  { g: G_FAST, name: "qwen2.5:1.5b", note: "~1 ГБ, понимает русский, надёжный выбор" },
-  { g: G_FAST, name: "qwen3:0.6b", note: "НОВАЯ · молниеносная, ~0,5 ГБ, русский приемлемый" },
-  { g: G_FAST, name: "qwen3.5:0.8b", note: "Qwen 3.5, очень быстрая, ~0,5 ГБ" },
-  { g: G_FAST, name: "qwen2.5:0.5b", note: "~0,4 ГБ, для совсем слабых ПК, отвечает проще" },
-  { g: G_FAST, name: "gemma3:270m", note: "НОВАЯ · сверхлёгкая от Google, ~0,3 ГБ, простые ответы" },
-  { g: G_FAST, name: "gemma3:1b", note: "лёгкая от Google, ~0,8 ГБ, русский средний" },
-  { g: G_FAST, name: "granite4:350m", note: "НОВАЯ · очень быстрая от IBM, ~0,7 ГБ, английский лучше" },
-  { g: G_FAST, name: "granite4:1b", note: "НОВАЯ · быстрая от IBM, ~1,5 ГБ, чёткие ответы" },
-  { g: G_FAST, name: "smollm2:135m", note: "НОВАЯ · крошечная, ~0,3 ГБ, только простые фразы, английский" },
-  { g: G_FAST, name: "smollm2:360m", note: "НОВАЯ · крошечная, ~0,7 ГБ, в основном английский" },
-  { g: G_FAST, name: "tinyllama", note: "НОВАЯ · классика 1,1B, ~0,6 ГБ, английский" },
-  { g: G_FAST, name: "llama3.2:1b", note: "~1,3 ГБ, для слабых ПК" },
-  { g: G_FAST, name: "falcon3:1b", note: "НОВАЯ · от TII, ~1,8 ГБ, быстрая, английский" },
-  { g: G_FAST, name: "granite3.1-moe:1b", note: "НОВАЯ · MoE: быстрая за счёт малого числа активных параметров, ~1,4 ГБ" },
-  { g: G_BAL, name: "qwen3:1.7b", note: "быстрая, лучше рассуждает, ~1,4 ГБ, русский хорошо" },
-  { g: G_BAL, name: "qwen3.5:2b", note: "Qwen 3.5, быстрая и умнее 0.8b, ~1,2 ГБ" },
-  { g: G_BAL, name: "qwen2.5:3b", note: "умнее, ~1,9 ГБ, помещается в 4 ГБ" },
-  { g: G_BAL, name: "llama3.2:3b", note: "универсальная, ~2 ГБ, английский лучше русского" },
-  { g: G_BAL, name: "gemma2:2b", note: "компактная от Google, ~1,6 ГБ" },
-  { g: G_BAL, name: "granite3.3:2b", note: "от IBM, ~1,5 ГБ, аккуратные короткие ответы" },
-  { g: G_BAL, name: "stablelm2:1.6b", note: "НОВАЯ · многоязычная (в т.ч. европейские языки), ~1 ГБ" },
-  { g: G_BAL, name: "falcon3:3b", note: "НОВАЯ · от TII, ~2 ГБ, сильнее falcon3:1b" },
-  { g: G_BAL, name: "hermes3:3b", note: "НОВАЯ · хорошо следует инструкциям, ~2 ГБ" },
-  { g: G_BAL, name: "phi4-mini", note: "сильна в логике и коде, ~2,5 ГБ, русский слабее" },
-  { g: G_BAL, name: "phi3:mini", note: "НОВАЯ · 3,8B от Microsoft, ~2,2 ГБ, логика, английский" },
-  { g: G_BAL, name: "qwen3:4b", note: "умная, ~2,5 ГБ, впритык к 4 ГБ, медленнее" },
-  { g: G_BAL, name: "qwen3.5:4b", note: "Qwen 3.5, ~3,4 ГБ: впритык, может уходить на процессор" },
-  { g: G_BAL, name: "gemma3:4b", note: "качественный русский, ~3,3 ГБ, может уходить на процессор" },
-  { g: G_BAL, name: "nemotron-mini", note: "НОВАЯ · 4B от NVIDIA, ~2,7 ГБ, диалоги и роли" },
-  { g: G_CODE, name: "qwen2.5-coder:1.5b", note: "НОВАЯ · быстрая, ~1 ГБ" },
-  { g: G_CODE, name: "qwen2.5-coder:3b", note: "НОВАЯ · точнее, ~1,9 ГБ" },
-  { g: G_CODE, name: "deepseek-coder:1.3b", note: "НОВАЯ · лёгкая, ~0,8 ГБ, автодополнение и скрипты" },
-  { g: G_CODE, name: "codegemma:2b", note: "НОВАЯ · от Google, ~1,6 ГБ, дополнение кода" },
-  { g: G_THINK, name: "deepseek-r1:1.5b", note: "~1,1 ГБ, показывает ход рассуждений, медленнее" },
-  { g: G_THINK, name: "smollm2:1.7b", note: "лёгкая, ~1,8 ГБ, в основном английский" },
-  { g: G_HEAVY, name: "qwen2.5:7b", note: "НОВАЯ · намного умнее, ~4,7 ГБ, нужно 8+ ГБ ОЗУ" },
-  { g: G_HEAVY, name: "llama3.1:8b", note: "НОВАЯ · ~4,9 ГБ, сильная, медленная на вашем ПК" },
-  { g: G_HEAVY, name: "mistral:7b", note: "НОВАЯ · ~4,1 ГБ, классика, русский средний" },
-];
-
 const ROLES = [
   { name: "Помощник", text: "Ты PRISM — дружелюбный ИИ-помощник на рабочем столе Windows." },
   { name: "Программист", text: "Ты PRISM — опытный программист. Отвечай по делу, давай рабочий код с краткими пояснениями, указывай на возможные ошибки." },
@@ -294,6 +250,17 @@ export default function Settings({ onBack, onSaved }: Props) {
       <details>
         <summary className="hint">Память PRISM: что он помнит о вас</summary>
         <Memory />
+      </details>
+
+      <div className="settings-block">
+        <label>Мастер первого запуска</label>
+        <div className="row"><button type="button" className="txt-btn" onClick={() => window.dispatchEvent(new Event("prism-setup"))}>Открыть мастер настройки</button></div>
+        <p className="hint">Проверит компьютер, поможет установить Ollama и подобрать модель.</p>
+      </div>
+
+      <details>
+        <summary className="hint">Голос: распознавание речи и озвучивание</summary>
+        <VoiceSettingsPanel />
       </details>
 
       <Providers />
