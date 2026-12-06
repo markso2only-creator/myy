@@ -42,3 +42,4 @@ export const Mic = () => <I size={20}><rect x="9" y="3" width="6" height="11" rx
 export const Speaker = () => <I size={20}><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /></I>;
 export const Image = () => <I size={20}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 9" /></I>;
 export const Wave = () => <I size={20}><path d="M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4M21 12h0" /></I>;
+export const Bot = () => <I size={20}><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6" /></I>;

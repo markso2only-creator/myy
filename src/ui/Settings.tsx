@@ -6,6 +6,7 @@ import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setL
 import Memory from "./Memory";
 import Providers from "./Providers";
 import { VoiceSettingsPanel } from "./VoiceUi";
+import { VisionSettingsPanel } from "./VisionUi";
 import { RECOMMENDED } from "./catalog";
 
 // Небольшие квантованные модели: подходят для 4 ГБ видеопамяти и 8 ГБ ОЗУ.
@@ -261,6 +262,11 @@ export default function Settings({ onBack, onSaved }: Props) {
       <details>
         <summary className="hint">Голос: распознавание речи и озвучивание</summary>
         <VoiceSettingsPanel />
+      </details>
+
+      <details>
+        <summary className="hint">Изображения (Vision) и конфиденциальность</summary>
+        <VisionSettingsPanel />
       </details>
 
       <Providers />

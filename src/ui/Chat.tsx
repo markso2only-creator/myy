@@ -5,7 +5,7 @@ import { MicButton, VoiceStatus, VoiceToggles } from "./VoiceUi";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, Conversation, Message, OllamaStatus, ProviderInfo, RouterInfo, WebMode, WEB_NEXT, WEB_LABEL, REMOTE_PREFIX, isRemote } from "./api";
+import { api, AttachmentMeta, Conversation, Message, OllamaStatus, ProviderInfo, RouterInfo, WebMode, WEB_NEXT, WEB_LABEL, REMOTE_PREFIX, isRemote } from "./api";
 import Markdown from "./Markdown";
 import Settings from "./Settings";
 import Dashboard from "./Dashboard";
@@ -13,14 +13,18 @@ import Models from "./Models";
 import RouterPage from "./RouterPage";
 import MultiAI from "./MultiAI";
 import Setup from "./Setup";
+import AgentPage from "./AgentPage";
 import TaskStrip from "./TaskStrip";
 import * as Ic from "./icons";
+import { useImages, toImageIn } from "./vision";
+import { AttachImageButton, ImageTray, MsgImages, ShownImage, useVisionGate } from "./VisionUi";
 
-interface UiMsg { key: string; role: "user" | "assistant" | "error"; content: string; toSettings?: boolean }
-type View = "chat" | "history" | "stats" | "models" | "router" | "multi" | "settings" | "info";
+interface UiMsg { key: string; role: "user" | "assistant" | "error"; content: string; toSettings?: boolean; imgs?: ShownImage[] }
+type View = "chat" | "agent" | "history" | "stats" | "models" | "router" | "multi" | "settings" | "info";
 
 const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
-const toUi = (m: Message): UiMsg => ({ key: `m${m.id}`, role: m.role, content: m.content });
+const toUi = (m: Message, imgs?: ShownImage[]): UiMsg => ({ key: `m${m.id}`, role: m.role, content: m.content, imgs: imgs && imgs.length ? imgs : undefined });
+const attImgs = (all: AttachmentMeta[], mid: number): ShownImage[] => all.filter((a) => a.message_id === mid).map((a) => ({ id: a.id, name: a.name, url: `data:image/jpeg;base64,${a.thumb}` }));
 const plain = (s: string) => s.replace(/[*_`#>[\]]/g, "").replace(/\s+/g, " ").trim();
 const fmtTime = (sec: number) => {
   const d = new Date(sec * 1000);
@@ -33,6 +37,7 @@ const NAV: { id: View; label: string; icon: JSX.Element }[] = [
   { id: "chat", label: "Чаты", icon: <Ic.Chat /> },
   { id: "history", label: "История", icon: <Ic.Clock /> },
   { id: "models", label: "Модели", icon: <Ic.Cube /> },
+  { id: "agent", label: "Агент", icon: <Ic.Bot /> },
   { id: "router", label: "Роутер", icon: <Ic.Route /> },
   { id: "multi", label: "Multi-AI", icon: <Ic.Multi /> },
   { id: "stats", label: "Статистика", icon: <Ic.Chart /> },
@@ -100,6 +105,8 @@ export default function Chat() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [appVer, setAppVer] = useState("");
   useEffect(() => { getVersion().then(setAppVer).catch(() => {}); }, []);
+  const pics = useImages();
+  const gate = useVisionGate();
   const voice = useVoice((text, auto) => { if (auto) void send(text); else { setInput((cur) => (cur ? `${cur} ${text}` : text)); inputRef.current?.focus(); } });
   const cidRef = useRef<number | null>(null);
   const busyRef = useRef(false);
@@ -126,10 +133,10 @@ export default function Chat() {
 
   const open = useCallback(async (id: number) => {
     try {
-      const m = await api.messages(id);
+      const [m, att] = await Promise.all([api.messages(id), api.attachmentsFor(id).catch(() => [] as AttachmentMeta[])]);
       cidRef.current = id;
       setCid(id);
-      setMsgs(m.map(toUi));
+      setMsgs(m.map((x) => toUi(x, attImgs(att, x.id))));
       setView("chat");
     } catch (e) {
       addError(e);
@@ -219,14 +226,38 @@ export default function Chat() {
   }, [input, view]);
 
   const send = async (override?: unknown) => {
-    const text = (typeof override === "string" ? override : input).trim();
-    if (!text || busy) return;
+    const typed = (typeof override === "string" ? override : input).trim();
+    const sending = pics.images;
+    if ((!typed && !sending.length) || busy) return;
+    // «/агент <задача>» — запуск Desktop Agent (отдельный экран с планом, подтверждениями и историей)
+    const m = /^\/(?:агент|agent)\s+([\s\S]{3,})$/i.exec(typed);
+    if (m && !sending.length) {
+      setInput("");
+      try { await api.agentStart(m[1]); setView("agent"); } catch (e) { addError(e); }
+      return;
+    }
+    const text = typed || (sending.length ? "Опиши это изображение и перепиши весь текст на нём." : "");
+    // Vision: куда уйдёт изображение, решаем ДО отправки; облако — только с явным согласием.
+    let imageMode: "ocr" | undefined; let consent: boolean | undefined;
+    if (sending.length) {
+      try {
+        const plan = await api.visionPlan();
+        if (plan.target !== "local") {
+          const ch = await gate.ask(plan);
+          if (ch === "cancel") return;
+          if (ch === "models") { setView("models"); return; }
+          if (ch === "ocr") imageMode = "ocr"; else consent = true;
+        }
+      } catch (e) { addError(e); return; }
+    }
     stopSpeaking();
     busyRef.current = true;
     setBusy(true);
     setInput("");
     setStream("");
-    const tmp: UiMsg = { key: `t${Date.now()}`, role: "user", content: text };
+    const shown: ShownImage[] = sending.map((p) => ({ name: p.name, url: p.url, full: p.full }));
+    const tmp: UiMsg = { key: `t${Date.now()}`, role: "user", content: text, imgs: shown.length ? shown : undefined };
+    pics.clear();
     setMsgs((m) => [...m, tmp]);
     try {
       let id = cid;
@@ -235,10 +266,11 @@ export default function Chat() {
         setCid(id);
       }
       cidRef.current = id;
-      const out = await api.send(id, text);
+      const out = await api.send(id, text, sending.length ? sending.map(toImageIn) : undefined, imageMode, consent);
+      const att = sending.length ? await api.attachmentsFor(id).catch(() => [] as AttachmentMeta[]) : [];
       setMsgs((m) => [
         ...m.filter((x) => x.key !== tmp.key),
-        toUi(out.user),
+        toUi(out.user, sending.length ? (attImgs(att, out.user.id).length ? attImgs(att, out.user.id) : shown) : undefined),
         ...(out.assistant ? [toUi(out.assistant)] : []),
         ...(out.error
           ? [{ key: `e${Date.now()}`, role: "error" as const, content: out.error,
@@ -448,6 +480,7 @@ export default function Chat() {
           {view === "models" && <Models />}
           {view === "router" && <RouterPage />}
           {view === "multi" && <MultiAI />}
+          {view === "agent" && <AgentPage />}
           {view === "settings" && <Settings onBack={() => setView("chat")} onSaved={onSettingsSaved} />}
 
           {view === "info" && (
@@ -507,6 +540,7 @@ export default function Chat() {
                 <div className="msgs">
                   {msgs.map((m) => (
                     <div key={m.key} className={`msg ${m.role}`}>
+                      {m.imgs && <MsgImages imgs={m.imgs} />}
                       {m.role === "assistant" ? <Markdown text={m.content} /> : <div className="plain">{m.content}</div>}
                       {m.toSettings && <div><button className="txt-btn" onClick={() => setView("settings")}>Открыть настройки</button></div>}
                     </div>
@@ -528,6 +562,7 @@ export default function Chat() {
                   >
                     <Ic.Globe />
                   </button>
+                  <AttachImageButton onFiles={pics.addFiles} />
                   <MicButton v={voice} />
                   <VoiceToggles v={voice} />
                   <textarea
@@ -536,6 +571,7 @@ export default function Chat() {
                     value={input}
                     placeholder="Написать сообщение…"
                     onChange={(e) => setInput(e.target.value)}
+                    onPaste={(e) => { pics.onPaste(e); }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                         e.preventDefault();
@@ -546,11 +582,14 @@ export default function Chat() {
                   {busy ? (
                     <button className="send2 stop" onClick={stop} aria-label="Остановить" title="Остановить"><Ic.Stop /></button>
                   ) : (
-                    <button className="send2" onClick={() => void send()} disabled={!input.trim()} aria-label="Отправить" title="Отправить"><Ic.Send /></button>
+                    <button className="send2" onClick={() => void send()} disabled={!input.trim() && !pics.images.length} aria-label="Отправить" title="Отправить"><Ic.Send /></button>
                   )}
                 </div>
+                <ImageTray images={pics.images} error={pics.error} onRemove={pics.remove} onDismissError={() => pics.setError(null)}
+                  onText={(t) => { setInput((cur) => (cur ? `${cur}\n${t}` : t)); inputRef.current?.focus(); }} />
                 <VoiceStatus v={voice} />
                 <TaskStrip />
+                {gate.element}
                 {webOn && <div className="webhint">Поиск в интернете включён: текст вопроса отправляется в DuckDuckGo, история чата — нет.</div>}
               </div>
             </>

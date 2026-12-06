@@ -1,5 +1,7 @@
 mod ai;
 mod autostart;
+mod desktop;
+mod desktop_core;
 mod floating_widget;
 mod models;
 mod stats;
@@ -113,6 +115,20 @@ pub fn run() {
             ai::config::set_web,
             ai::config::get_web_mode,
             ai::config::set_web_mode,
+            ai::vision::vision_ocr,
+            ai::vision::vision_plan,
+            ai::vision::vision_get,
+            ai::vision::vision_set,
+            ai::vision::attachments_for,
+            ai::vision::attachment_full,
+            desktop::agent_start,
+            desktop::agent_confirm,
+            desktop::agent_stop,
+            desktop::agent_state,
+            desktop::agent_history,
+            desktop::agent_clear_history,
+            desktop::agent_settings_get,
+            desktop::agent_settings_set,
             voice::voice_get,
             voice::voice_set,
             voice::voice_model_delete,
@@ -127,6 +143,7 @@ pub fn run() {
             let handle = app.handle();
             storage::init(handle);
             app.manage(ai::Generation::default());
+            app.manage(desktop::AgentState::default());
             app.manage(ai::multi::MultiCtl::default());
             app.manage(models::GgufCtl::default());
             app.manage(models::LlamaProc::default());

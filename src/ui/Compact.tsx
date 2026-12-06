@@ -6,6 +6,8 @@ import { api, WebMode, WEB_NEXT, WEB_LABEL } from "./api";
 import Markdown from "./Markdown";
 import TaskStrip from "./TaskStrip";
 import { useVoice, stopSpeaking } from "./voice";
+import { useImages, toImageIn } from "./vision";
+import { AttachImageButton, ImageTray, useVisionGate } from "./VisionUi";
 import { MicButton, VoiceStatus, VoiceToggles } from "./VoiceUi";
 
 const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
@@ -62,6 +64,8 @@ export default function Compact() {
   const busyRef = useRef(false);
   const expandedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const pics = useImages();
+  const gate = useVisionGate();
   const voice = useVoice((text, auto) => { if (auto) void send(text); else { setInput((cur) => (cur ? `${cur} ${text}` : text)); inputRef.current?.focus(); } });
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -126,14 +130,30 @@ export default function Compact() {
   }, [stream, answer, err, menu, lastUser]);
 
   const send = async (override?: unknown) => {
-    const text = (typeof override === "string" ? override : input).trim();
-    if (!text || busy) return;
+    const typed = (typeof override === "string" ? override : input).trim();
+    const sending = pics.images;
+    if ((!typed && !sending.length) || busy) return;
+    const text = typed || "Опиши это изображение и перепиши весь текст на нём.";
+    let imageMode: "ocr" | undefined; let consent: boolean | undefined;
+    if (sending.length) {
+      try {
+        await setExp(true);
+        const plan = await api.visionPlan();
+        if (plan.target !== "local") {
+          const ch = await gate.ask(plan);
+          if (ch === "cancel") return;
+          if (ch === "models") { openFull("models"); return; }
+          if (ch === "ocr") imageMode = "ocr"; else consent = true;
+        }
+      } catch (e) { setErr({ text: String(e), settings: false }); return; }
+    }
     stopSpeaking();
     setMenu(false);
     setErr(null);
     setNotice(null);
     setStatus("");
-    setLastUser(text);
+    setLastUser(sending.length ? `🖼×${sending.length} ${text}` : text);
+    pics.clear();
     setAnswer(null);
     setStream("");
     setInput("");
@@ -146,7 +166,7 @@ export default function Compact() {
         id = (await api.create()).id;
         cidRef.current = id;
       }
-      const out = await api.send(id, text);
+      const out = await api.send(id, text, sending.length ? sending.map(toImageIn) : undefined, imageMode, consent);
       setAnswer(out.assistant?.content ?? null);
       if (out.assistant) void voice.onAnswer(out.assistant.content);
       if (out.error) {
@@ -271,6 +291,7 @@ export default function Compact() {
             spellCheck={false}
             autoComplete="off"
             onChange={(e) => setInput(e.target.value)}
+            onPaste={(e) => { pics.onPaste(e); }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
@@ -282,10 +303,13 @@ export default function Compact() {
           {busy ? (
             <button className="cp-send stop" onClick={() => api.stop().catch(() => {})} aria-label="Остановить генерацию" title="Остановить"><StopIcon /></button>
           ) : (
-            <button className="cp-send" onClick={() => void send()} disabled={!input.trim()} aria-label="Отправить" title="Отправить"><ArrowUp /></button>
+            <button className="cp-send" onClick={() => void send()} disabled={!input.trim() && !pics.images.length} aria-label="Отправить" title="Отправить"><ArrowUp /></button>
           )}
         </div>
 
+        <ImageTray images={pics.images} error={pics.error} onRemove={pics.remove} onDismissError={() => pics.setError(null)}
+          onText={(t) => { setInput((cur) => (cur ? `${cur} ${t}` : t)); inputRef.current?.focus(); }} />
+        {gate.element}
         <VoiceStatus v={voice} />
         <TaskStrip />
 
@@ -293,6 +317,7 @@ export default function Compact() {
           <button className={`cp-icon${menu ? " on" : ""}`} onClick={toggleMenu} aria-label="Дополнительные функции" title="Дополнительные функции"><Sparkle /></button>
           <button className="cp-icon" onClick={() => openFull("settings")} aria-label="Настройки" title="Настройки"><Gear /></button>
           <button className={`cp-icon${webMode === "on" ? " on" : ""}${webMode === "auto" ? " auto" : ""}`} onClick={toggleWeb} aria-pressed={webMode === "on"} aria-label="Поиск в интернете" title={`Поиск в интернете — ${WEB_LABEL[webMode]}`}><Globe /></button>
+          <AttachImageButton onFiles={pics.addFiles} className="cp-icon" />
           <MicButton v={voice} className="cp-icon" />
           <VoiceToggles v={voice} className="cp-icon" />
           <button className="cp-full" onClick={() => openFull("chat")}><Expand />Открыть полную версию</button>

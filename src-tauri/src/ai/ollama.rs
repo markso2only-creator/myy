@@ -117,6 +117,21 @@ pub async fn version(host: &str) -> Option<String> {
     Some(v.get("version")?.as_str()?.to_string())
 }
 
+/// Возможности модели по данным Ollama (`capabilities` из /api/show, например "vision"). None — Ollama не сообщила.
+pub async fn show_capabilities(host: &str, model: &str) -> Option<Vec<String>> {
+    let c = client(3).ok()?;
+    let r = tokio::time::timeout(Duration::from_secs(6), c.post(url(host, "api/show")).json(&json!({ "model": model })).send())
+        .await
+        .ok()?
+        .ok()?;
+    if !r.status().is_success() {
+        return None;
+    }
+    let v: Value = r.json().await.ok()?;
+    let a = v.get("capabilities")?.as_array()?;
+    Some(a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+}
+
 /// Установленные локальные модели.
 pub async fn installed_models(host: &str) -> Result<Vec<ModelInfo>, AiErr> {
     let c = client(3)?;

@@ -26,6 +26,30 @@ CREATE TABLE IF NOT EXISTS memories(
   kind TEXT NOT NULL DEFAULT 'fact',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS attachments(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  data BLOB NOT NULL,
+  thumb BLOB);
+CREATE TABLE IF NOT EXISTS agent_runs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  goal TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'running',
+  summary TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS agent_actions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+  n INTEGER NOT NULL,
+  ts INTEGER NOT NULL,
+  tool TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  risk TEXT NOT NULL,
+  status TEXT NOT NULL,
+  result TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_attach_msg ON attachments(message_id);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);";
 
 #[derive(Serialize)]

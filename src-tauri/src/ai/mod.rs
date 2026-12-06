@@ -9,6 +9,8 @@ pub mod planner;
 pub mod multi;
 pub mod providers;
 pub mod router;
+pub mod vision;
+pub mod vision_core;
 mod web;
 
 use serde::Serialize;
@@ -99,8 +101,18 @@ pub async fn send_message(
     app: AppHandle,
     conversation_id: i64,
     text: String,
+    images: Option<Vec<vision::ImageIn>>,
+    image_mode: Option<String>,
+    cloud_consent: Option<bool>,
 ) -> Result<SendOutcome, String> {
-    let text = text.trim().to_string();
+    let mut text = text.trim().to_string();
+    // Vision: проверяем вложения до записи в историю (формат, размер, количество).
+    let imgs = vision::prepare(images.unwrap_or_default())?;
+    let has_img = !imgs.is_empty();
+    let ocr_mode = has_img && image_mode.as_deref() == Some("ocr");
+    if text.is_empty() && has_img {
+        text = "Опиши это изображение и перепиши весь текст на нём.".to_string();
+    }
     if text.is_empty() {
         return Err("Пустое сообщение".into());
     }
@@ -108,12 +120,20 @@ pub async fn send_message(
     let (user, cfg, all, web_mode) = {
         let h = app.state::<History>();
         let user = h.add(conversation_id, "user", &text).map_err(|e| e.to_string())?;
+        for im in &imgs {
+            vision::store(&h, user.id, im)?;
+        }
         let all = h.messages(conversation_id).map_err(|e| e.to_string())?;
         let mode = config::web_mode(&h);
         (user, config::load(&h), all, mode)
     };
 
-    let decision = agent::decide(&text, &web_mode);
+    // Сообщения с изображениями идут в модель напрямую: без команд памяти, планировщика и поиска.
+    let decision = if has_img {
+        agent::Decision { intent: agent::Intent::Chat, smalltalk: false, search_web: false, auto_web: false, use_memory: false, recall: false, research: false, queries: Vec::new() }
+    } else {
+        agent::decide(&text, &web_mode)
+    };
 
     // Команды памяти выполняются локально: мгновенно, без обращения к модели.
     match &decision.intent {
@@ -150,17 +170,49 @@ pub async fn send_message(
     }
 
     // Smart Router: режим, приватность облака, резервная модель.
-    let route = match router::route(
-        &app.state::<History>(),
-        cfg,
-        &text,
-        decision.research,
-        matches!(decision.intent, agent::Intent::Task(_)),
-    ) {
+    let route = if has_img {
+        Ok(router::Route { cfg, reason: None, fallback: None })
+    } else {
+        router::route(
+            &app.state::<History>(),
+            cfg,
+            &text,
+            decision.research,
+            matches!(decision.intent, agent::Intent::Task(_)),
+        )
+    };
+    let route = match route {
         Ok(r) => r,
         Err(msg) => return fail(&app, user, &msg, "cloud_blocked"),
     };
-    let router::Route { cfg, reason, fallback } = route;
+    let router::Route { mut cfg, mut reason, fallback } = route;
+    // Vision: подбираем модель, умеющую смотреть на изображения; в облако — только с согласием.
+    let mut vision_on = false;
+    let mut ocr_text = String::new();
+    if has_img && ocr_mode {
+        let lang = "auto";
+        for (i, im) in imgs.iter().enumerate() {
+            match vision::ocr_bytes(&app, &im.bytes, im.mime, lang).await {
+                Ok(t) if !t.trim().is_empty() => ocr_text.push_str(&format!("\n\n[Текст, распознанный на изображении {} «{}»]\n{}", i + 1, im.name, t)),
+                Ok(_) => ocr_text.push_str(&format!("\n\n[На изображении {} «{}» текст не найден]", i + 1, im.name)),
+                Err(e) => return fail(&app, user, &e, "api"),
+            }
+        }
+    } else if has_img {
+        match vision::select(&app.state::<History>(), cfg.clone()).await {
+            Ok(t) => {
+                if t.needs_consent && cloud_consent != Some(true) {
+                    return fail(&app, user, &format!("{} Подтвердите отправку изображения в облако.", t.reason.unwrap_or_default()), "cloud_image_consent");
+                }
+                cfg = t.cfg;
+                if t.reason.is_some() {
+                    reason = t.reason;
+                }
+                vision_on = true;
+            }
+            Err(e) => return fail(&app, user, &e.msg, e.kind),
+        }
+    }
     let cloud = router::cfg_is_cloud(&cfg);
     {
         let info = router::RouterInfo { conversation_id, model: providers::display_name(&cfg.model), cloud, reason: reason.clone() };
@@ -251,6 +303,20 @@ pub async fn send_message(
         format!("{}\n\n{}", cfg.system_prompt, language_policy)
     };
     let mut messages = build_messages(&system, &all, limit, chars);
+    if has_img {
+        if let Some(sys0) = messages.first_mut().filter(|m| m["role"] == "system") {
+            let t = sys0["content"].as_str().unwrap_or("").to_string();
+            sys0["content"] = json!(format!("{t}{}", vision::VISION_HINT));
+        }
+        if vision_on {
+            vision::attach(&mut messages, &imgs, &text, cfg.remote.is_some());
+        } else if ocr_mode {
+            // Текстовая модель получает вопрос и распознанный текст (изображение остаётся только в чате).
+            if let Some(last) = messages.iter_mut().rev().find(|m| m["role"] == "user") {
+                last["content"] = json!(format!("{text}{ocr_text}"));
+            }
+        }
+    }
     if let Some(block) = memory::context_block(&memories, &old_chats) {
         let pos = if messages.first().map(|m| m["role"] == "system").unwrap_or(false) { 1 } else { 0 };
         messages.insert(pos, json!({ "role": "system", "content": block }));
@@ -267,10 +333,12 @@ pub async fn send_message(
     }
     let mut first = true;
     let app2 = app.clone();
-    let max_tokens = if deep { 700 } else { 450 };
-    let got = std::cell::Cell::new(false);
+    let max_tokens = if has_img { 900 } else if deep { 700 } else { 450 };
+    let num_ctx = if vision_on || ocr_mode { 4096 } else { num_ctx };
+    // AtomicBool (а не Cell): замыкание живёт через .await, а &Cell не Send.
+    let got = std::sync::atomic::AtomicBool::new(false);
     let mut on = |d: &str| {
-        got.set(true);
+        got.store(true, std::sync::atomic::Ordering::Relaxed);
         if first {
             first = false;
             floating_widget::emit_state(&app2, "speaking");
@@ -285,7 +353,7 @@ pub async fn send_message(
         Err(e) => Some(e.msg.chars().take(80).collect::<String>()),
         _ => None,
     };
-    if let (Some(err), Some(fb), false) = (failed, fallback, got.get()) {
+    if let (Some(err), Some(fb), false) = (failed, fallback, got.load(std::sync::atomic::Ordering::Relaxed)) {
         let why = format!("Резерв: «{}» недоступна ({}), отвечает «{}»", providers::display_name(&cfg.model), err, providers::display_name(&fb.model));
         let info = router::RouterInfo { conversation_id, model: providers::display_name(&fb.model), cloud: router::cfg_is_cloud(&fb), reason: Some(why.clone()) };
         router::remember(&info);

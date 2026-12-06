@@ -68,10 +68,29 @@ export interface RouterCfg {
 }
 export interface RouterInfo { conversation_id: number; model: string; cloud: boolean; reason: string | null }
 
+export interface AgentPlanItem { text: string; status: "pending" | "active" | "done" }
+export interface AgentLogItem { n: number; tool: string; summary: string; risk: "safe" | "modify" | "danger"; status: string; result: string }
+export interface AgentPending { id: string; tool: string; summary: string; risk: "safe" | "modify" | "danger"; details: string }
+export interface AgentRun { run_id: number; goal: string; status: string; model: string; plan: AgentPlanItem[]; log: AgentLogItem[]; pending: AgentPending | null; summary: string; queue: string[] }
+export interface AgentActionRec { n: number; ts: number; tool: string; summary: string; risk: string; status: string; result: string }
+export interface AgentRunRec { id: number; goal: string; started_at: number; status: string; summary: string; actions: AgentActionRec[] }
+export interface AgentSettings { defaults: string[]; extra: string[]; workspace: string; auto_modify: boolean }
+export interface ImageIn { name: string; data: string; thumb: string }
+export interface VisionPlan { target: "local" | "cloud" | "none"; model: string; reason: string; needs_consent: boolean; ocr_available: boolean }
+export interface VisionCfg { model: string; cloud_model: string; installed_vision: string[] }
+export interface AttachmentMeta { id: number; message_id: number; name: string; mime: string; thumb: string }
 export interface WhisperModelFile { name: string; size: number }
 export interface VoiceCfg { whisper_exe: string; whisper_model: string; models: WhisperModelFile[] }
 
 export const api = {
+  agentStart: (goal: string) => invoke<void>("agent_start", { goal }),
+  agentConfirm: (id: string, approve: boolean) => invoke<void>("agent_confirm", { id, approve }),
+  agentStop: () => invoke<void>("agent_stop"),
+  agentState: () => invoke<AgentRun>("agent_state"),
+  agentHistory: (limit?: number) => invoke<AgentRunRec[]>("agent_history", { limit }),
+  agentClearHistory: () => invoke<void>("agent_clear_history"),
+  agentSettingsGet: () => invoke<AgentSettings>("agent_settings_get"),
+  agentSettingsSet: (extra: string[], autoModify: boolean) => invoke<void>("agent_settings_set", { extra, autoModify }),
   voiceGet: () => invoke<VoiceCfg>("voice_get"),
   voiceSet: (whisperExe: string, whisperModel: string) => invoke<void>("voice_set", { whisperExe, whisperModel }),
   voiceModelDelete: (name: string) => invoke<void>("voice_model_delete", { name }),
@@ -80,8 +99,14 @@ export const api = {
   conversations: () => invoke<Conversation[]>("list_conversations"),
   create: () => invoke<Conversation>("create_conversation"),
   messages: (conversationId: number) => invoke<Message[]>("get_messages", { conversationId }),
-  send: (conversationId: number, text: string) =>
-    invoke<SendOutcome>("send_message", { conversationId, text }),
+  send: (conversationId: number, text: string, images?: ImageIn[], imageMode?: "ocr", cloudConsent?: boolean) =>
+    invoke<SendOutcome>("send_message", { conversationId, text, images, imageMode, cloudConsent }),
+  visionPlan: () => invoke<VisionPlan>("vision_plan"),
+  visionOcr: (image: ImageIn, lang: string) => invoke<string>("vision_ocr", { image, lang }),
+  visionGet: () => invoke<VisionCfg>("vision_get"),
+  visionSet: (model: string, cloudModel: string) => invoke<void>("vision_set", { model, cloudModel }),
+  attachmentsFor: (conversationId: number) => invoke<AttachmentMeta[]>("attachments_for", { conversationId }),
+  attachmentFull: (id: number) => invoke<{ mime: string; data: string }>("attachment_full", { id }),
   stop: () => invoke<void>("stop_generation"),
   remove: (conversationId: number) => invoke<void>("delete_conversation", { conversationId }),
   clear: () => invoke<void>("clear_history"),
