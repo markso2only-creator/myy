@@ -132,6 +132,21 @@ impl History {
         rows.collect()
     }
 
+    /// Последние `limit` сообщений диалога (в хронологическом порядке): большие диалоги открываются быстро.
+    pub fn messages_tail(&self, cid: i64, limit: i64) -> rusqlite::Result<Vec<Message>> {
+        let c = self.0.lock().unwrap();
+        let mut st = c.prepare(
+            "SELECT id, conversation_id, role, content, created_at FROM (
+                SELECT id, conversation_id, role, content, created_at
+                FROM messages WHERE conversation_id = ?1 ORDER BY id DESC LIMIT ?2
+             ) ORDER BY id",
+        )?;
+        let rows = st.query_map(params![cid, limit], |r| {
+            Ok(Message { id: r.get(0)?, conversation_id: r.get(1)?, role: r.get(2)?, content: r.get(3)?, created_at: r.get(4)? })
+        })?;
+        rows.collect()
+    }
+
     pub fn add(&self, cid: i64, role: &str, content: &str) -> rusqlite::Result<Message> {
         let c = self.0.lock().unwrap();
         let t = now();
@@ -211,8 +226,8 @@ pub fn create_conversation(h: State<'_, History>) -> Result<Conversation, String
 }
 
 #[tauri::command]
-pub fn get_messages(h: State<'_, History>, conversation_id: i64) -> Result<Vec<Message>, String> {
-    h.messages(conversation_id).map_err(e)
+pub fn get_messages(h: State<'_, History>, conversation_id: i64, limit: Option<i64>) -> Result<Vec<Message>, String> {
+    h.messages_tail(conversation_id, limit.unwrap_or(400).clamp(20, 20_000)).map_err(e)
 }
 
 #[tauri::command]

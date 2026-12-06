@@ -178,6 +178,7 @@ export function useVoice(onText: (text: string, auto: boolean) => void) {
     try {
       if (c.sttEngine === "browser") {
         if (!c.allowCloudStt) throw new Error("Облачное распознавание выключено в настройках конфиденциальности.");
+        if ((await api.routerGet().catch(() => null))?.mode === "offline") throw new Error("Режим Offline: облачное распознавание отключено. Выберите «Windows (локально)» или whisper.cpp.");
         if (!browserSttSupported()) throw new Error("Браузерное распознавание речи недоступно в этом окне. Выберите «Windows (локально)» или whisper.cpp в настройках голоса.");
         setState("listening");
         const h = browserListen(c.lang); br.current = h;

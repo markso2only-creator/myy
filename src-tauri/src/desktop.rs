@@ -697,7 +697,7 @@ async fn run_goal(app: AppHandle, goal: String, ctl: Ctl) {
     msgs.push(json!({"role": "user", "content": format!("План: {}. Выполняй.", plan.join("; "))}));
 
     // 2) шаги
-    let (mut n, mut bad) = (0usize, 0usize);
+    let (mut n, mut bad, mut fails) = (0usize, 0usize, 0usize);
     loop {
         if ctl.stopped() {
             return finish(&app, run_id, "stopped", "Остановлено пользователем.".into());
@@ -828,6 +828,15 @@ async fn run_goal(app: AppHandle, goal: String, ctl: Ctl) {
         { let h = app.state::<History>(); rec_action(&h, run_id, &item); }
         msgs.push(json!({"role": "assistant", "content": clip(&reply, 600)}));
         msgs.push(json!({"role": "user", "content": observation}));
+        // Несколько неудачных действий подряд — не крутим цикл до лимита, а останавливаемся.
+        match item.status.as_str() {
+            "ошибка" | "запрещено" => fails += 1,
+            "готово" => fails = 0,
+            _ => {}
+        }
+        if fails >= 4 {
+            return finish(&app, run_id, "error", format!("Четыре действия подряд не удались (последнее: {}). Уточните задачу или выберите модель посильнее.", clip(&item.result, 200)));
+        }
         // держим контекст компактным: системное сообщение, задача, план и последние обмены
         if msgs.len() > 16 {
             let tail = msgs.split_off(msgs.len() - 12);

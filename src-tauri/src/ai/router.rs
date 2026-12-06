@@ -95,6 +95,11 @@ pub fn load(h: &History) -> RouterCfg {
     }
 }
 
+/// Включает/выключает общий сетевой «рубильник» по сохранённому режиму.
+pub fn sync_offline(h: &History) {
+    crate::net::set_offline(load(h).mode == "offline");
+}
+
 #[tauri::command]
 pub fn router_get(h: State<'_, History>) -> RouterCfg {
     load(&h)
@@ -112,6 +117,7 @@ pub fn router_save(h: State<'_, History>, cfg: RouterCfg) -> Result<(), String> 
     h.set_setting("router.fallback", cfg.fallback.trim()).map_err(e)?;
     h.set_setting("router.cloud", if cfg.cloud_allowed { "1" } else { "0" }).map_err(e)?;
     h.set_setting("router.cloud_memory", if cfg.cloud_memory { "1" } else { "0" }).map_err(e)?;
+    sync_offline(&h);
     Ok(())
 }
 

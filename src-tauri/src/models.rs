@@ -196,6 +196,7 @@ pub fn gguf_cancel(ctl: State<'_, GgufCtl>) {
 /// Скачивание GGUF с проверкой свободного места и контрольной суммы. Прогресс — `gguf-progress`.
 #[tauri::command]
 pub async fn gguf_download(app: AppHandle, url: String, filename: String, sha256: Option<String>) -> Result<(), String> {
+    crate::net::require_online()?;
     let url = url.trim().to_string();
     let filename = filename.trim().to_string();
     if !valid_hf_url(&url) {
@@ -580,6 +581,7 @@ pub async fn install_ollama(app: AppHandle) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
+        crate::net::require_online()?;
         let dir = models_dir(&app)?;
         if let Some(free) = free_space(&dir) {
             if free < OLLAMA_MIN_FREE {

@@ -5,7 +5,7 @@ import { api, OllamaStatus, ProviderInfo, RouterCfg, RouterInfo, REMOTE_PREFIX, 
 const MODES: { id: RouterCfg["mode"]; name: string; text: string }[] = [
   { id: "manual", name: "Manual", text: "Всегда отвечает выбранная вами модель." },
   { id: "auto", name: "Auto", text: "Модель подбирается под запрос: короткий, про код или сложный." },
-  { id: "offline", name: "Offline", text: "Только локальные модели, ничего не уходит в интернет." },
+  { id: "offline", name: "Offline", text: "Только этот компьютер: облако, веб-поиск, загрузки и проверка обновлений отключены." },
   { id: "online", name: "Online", text: "Запросы идут облачной моделью (нужно разрешение ниже)." },
 ];
 

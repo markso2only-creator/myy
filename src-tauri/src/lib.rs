@@ -4,9 +4,13 @@ mod desktop;
 mod desktop_core;
 mod floating_widget;
 mod models;
+mod net;
+mod pc;
+mod pc_core;
 mod stats;
 mod storage;
 mod tray;
+mod update;
 mod util;
 mod voice;
 
@@ -144,6 +148,17 @@ pub fn run() {
             desktop::agent_clear_history,
             desktop::agent_settings_get,
             desktop::agent_settings_set,
+            pc::pc_info,
+            pc::pc_preview,
+            pc::pc_apply,
+            pc::pc_backups,
+            pc::pc_restore,
+            pc::pc_undo_last,
+            pc::pc_reset,
+            pc::pc_restart_explorer,
+            update::update_get,
+            update::update_set,
+            update::update_check,
             voice::voice_get,
             voice::voice_set,
             voice::voice_model_delete,
@@ -165,9 +180,11 @@ pub fn run() {
             app.manage(ai::planner::Planner::default());
             app.manage(ai::config::Pulls::default());
             app.manage(floating_widget::FullView::default());
-            storage::log(handle, "start PRISM v20");
+            storage::log(handle, "start PRISM v22");
+            ai::router::sync_offline(&handle.state::<storage::history::History>());
 
             voice::cleanup_tmp(handle);
+            update::auto_check(handle.clone());
             autostart::ensure_on_start(handle);
 
             // Прогрев модели в фоне: первый ответ не ждёт загрузки в видеопамять.

@@ -275,6 +275,7 @@ fn merge_hits(lists: Vec<Vec<Hit>>, topic: &str) -> Vec<Hit> {
 /// Ищет по нескольким запросам и читает страницы. `status` получает короткие сообщения о ходе работы.
 /// `topic` — исходный вопрос (для отсева нерелевантного).
 pub async fn gather<F: Fn(&str)>(queries: &[String], max_sources: usize, topic: &str, status: F) -> Result<Vec<Source>, String> {
+    crate::net::require_online()?;
     if queries.is_empty() {
         return Err("пустой запрос".into());
     }

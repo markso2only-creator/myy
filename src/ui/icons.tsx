@@ -10,6 +10,7 @@ export const Chat = () => <I><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h1
 export const Clock = () => <I><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></I>;
 export const Info = () => <I><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></I>;
 export const Chart = () => <I><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></I>;
+export const Palette = () => <I><path d="M12 3a9 9 0 100 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 004-4c0-4-4-8.3-9-8.3zM7.5 12a1 1 0 110-2 1 1 0 010 2zm3-4a1 1 0 110-2 1 1 0 010 2zm4 0a1 1 0 110-2 1 1 0 010 2z" /></I>;
 export const Cube = () => <I><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5" /></I>;
 export const Route = () => <I><path d="M6 4v8a4 4 0 004 4h4M18 20v-8a4 4 0 00-4-4h-4M6 4l-2 2m2-2l2 2m10 14l-2-2m2 2l2-2" /></I>;
 export const Multi = () => <I><rect x="3" y="4" width="8" height="16" rx="2" /><rect x="13" y="4" width="8" height="16" rx="2" /></I>;

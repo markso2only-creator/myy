@@ -62,6 +62,18 @@ export interface DiskInfo { mount: string; free: number; total: number }
 export interface SystemInfo { ram_total: number; cpu: string; cores: number; disks: DiskInfo[]; models_dir: string; models_dir_free: number | null }
 export interface GgufFile { name: string; size: number; sha256: string | null }
 export interface LlamaCfg { exe: string; port: number; args: string; running: boolean; model: string }
+export interface PcSetting {
+  id: string; group: string; label: string; note: string; kind: "choice" | "color" | "image";
+  choices: { value: number; label: string }[]; supported: boolean; reason: string | null;
+  current_value: number | null; current_text: string | null; has_default: boolean;
+}
+export interface PcInfo { windows: string; build: number; supported: boolean; settings: PcSetting[] }
+export interface PcDesired { id: string; value: number | null; text: string | null }
+export interface PcChange { id: string; label: string; from: string; to: string }
+export interface PcApplied { backup_id: number; changes: PcChange[]; explorer_hint: boolean }
+export interface PcBackup { id: number; ts: number; label: string; count: number; restored: boolean }
+export interface UpdateCfg { repo: string; auto: boolean; current: string }
+export interface UpdateInfo { current: string; latest: string; newer: boolean; url: string; asset: string | null; notes: string }
 export interface RouterCfg {
   mode: "manual" | "auto" | "offline" | "online"; fast: string; code: string; smart: string; online: string; fallback: string;
   cloud_allowed: boolean; cloud_memory: boolean;
@@ -98,7 +110,18 @@ export const api = {
   voiceTranscribe: (engine: string, lang: string, wavB64: string) => invoke<string>("voice_transcribe", { engine, lang, wavB64 }),
   conversations: () => invoke<Conversation[]>("list_conversations"),
   create: () => invoke<Conversation>("create_conversation"),
-  messages: (conversationId: number) => invoke<Message[]>("get_messages", { conversationId }),
+  messages: (conversationId: number, limit?: number) => invoke<Message[]>("get_messages", { conversationId, limit: limit ?? null }),
+  pcInfo: () => invoke<PcInfo>("pc_info"),
+  pcPreview: (desired: PcDesired[]) => invoke<PcChange[]>("pc_preview", { desired }),
+  pcApply: (desired: PcDesired[], label: string) => invoke<PcApplied>("pc_apply", { desired, label }),
+  pcBackups: () => invoke<PcBackup[]>("pc_backups"),
+  pcRestore: (id: number) => invoke<string>("pc_restore", { id }),
+  pcUndoLast: () => invoke<string>("pc_undo_last"),
+  pcReset: () => invoke<PcApplied>("pc_reset"),
+  pcRestartExplorer: () => invoke<void>("pc_restart_explorer"),
+  updateGet: () => invoke<UpdateCfg>("update_get"),
+  updateSet: (repo: string, auto: boolean) => invoke<void>("update_set", { repo, auto }),
+  updateCheck: () => invoke<UpdateInfo>("update_check"),
   send: (conversationId: number, text: string, images?: ImageIn[], imageMode?: "ocr", cloudConsent?: boolean) =>
     invoke<SendOutcome>("send_message", { conversationId, text, images, imageMode, cloudConsent }),
   visionPlan: () => invoke<VisionPlan>("vision_plan"),

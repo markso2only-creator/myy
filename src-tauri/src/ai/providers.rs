@@ -260,6 +260,7 @@ pub async fn provider_models(h: State<'_, History>, id: String) -> Result<Vec<St
         let p = load_list(&h).into_iter().find(|p| p.id == id).ok_or("Провайдер не найден")?;
         (p.base_url.trim_end_matches('/').to_string(), secret::get(&id).unwrap_or_default())
     };
+    crate::net::guard_url(&base)?;
     let c = http()?;
     let resp = tokio::time::timeout(
         Duration::from_secs(20),
@@ -315,6 +316,7 @@ async fn remote_chat<F: FnMut(&str)>(
     on_delta: &mut F,
 ) -> Result<Outcome, AiErr> {
     let e = |m: String| AiErr::new("api", m);
+    crate::net::guard_url(&r.base_url).map_err(|m| AiErr::new("offline", m))?;
     let c = http().map_err(&e)?;
     let mut body = json!({
         "model": r.model,

@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useVoice, stopSpeaking } from "./voice";
 import { MicButton, VoiceStatus, VoiceToggles } from "./VoiceUi";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, AttachmentMeta, Conversation, Message, OllamaStatus, ProviderInfo, RouterInfo, WebMode, WEB_NEXT, WEB_LABEL, REMOTE_PREFIX, isRemote } from "./api";
+import { api, UpdateInfo, AttachmentMeta, Conversation, Message, OllamaStatus, ProviderInfo, RouterInfo, WebMode, WEB_NEXT, WEB_LABEL, REMOTE_PREFIX, isRemote } from "./api";
 import Markdown from "./Markdown";
 import Settings from "./Settings";
 import Dashboard from "./Dashboard";
 import Models from "./Models";
+import PcPage from "./PcPage";
 import RouterPage from "./RouterPage";
 import MultiAI from "./MultiAI";
 import Setup from "./Setup";
@@ -20,7 +22,7 @@ import { useImages, toImageIn } from "./vision";
 import { AttachImageButton, ImageTray, MsgImages, ShownImage, useVisionGate } from "./VisionUi";
 
 interface UiMsg { key: string; role: "user" | "assistant" | "error"; content: string; toSettings?: boolean; imgs?: ShownImage[] }
-type View = "chat" | "agent" | "history" | "stats" | "models" | "router" | "multi" | "settings" | "info";
+type View = "chat" | "agent" | "history" | "stats" | "pc" | "models" | "router" | "multi" | "settings" | "info";
 
 const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
 const toUi = (m: Message, imgs?: ShownImage[]): UiMsg => ({ key: `m${m.id}`, role: m.role, content: m.content, imgs: imgs && imgs.length ? imgs : undefined });
@@ -37,6 +39,7 @@ const NAV: { id: View; label: string; icon: JSX.Element }[] = [
   { id: "chat", label: "Чаты", icon: <Ic.Chat /> },
   { id: "history", label: "История", icon: <Ic.Clock /> },
   { id: "models", label: "Модели", icon: <Ic.Cube /> },
+  { id: "pc", label: "Кастомизация ПК", icon: <Ic.Palette /> },
   { id: "agent", label: "Агент", icon: <Ic.Bot /> },
   { id: "router", label: "Роутер", icon: <Ic.Route /> },
   { id: "multi", label: "Multi-AI", icon: <Ic.Multi /> },
@@ -131,12 +134,20 @@ export default function Chat() {
     }
   }, []);
 
-  const open = useCallback(async (id: number) => {
+  const [truncated, setTruncated] = useState(false);
+  const [upd, setUpd] = useState<UpdateInfo | null>(null);
+  useEffect(() => {
+    const u = listen<UpdateInfo>("update-available", (e) => setUpd(e.payload));
+    return () => { void u.then((f) => f()); };
+  }, []);
+
+  const open = useCallback(async (id: number, limit?: number) => {
     try {
-      const [m, att] = await Promise.all([api.messages(id), api.attachmentsFor(id).catch(() => [] as AttachmentMeta[])]);
+      const [m, att] = await Promise.all([api.messages(id, limit), api.attachmentsFor(id).catch(() => [] as AttachmentMeta[])]);
       cidRef.current = id;
       setCid(id);
       setMsgs(m.map((x) => toUi(x, attImgs(att, x.id))));
+      setTruncated(!limit && m.length >= 400);
       setView("chat");
     } catch (e) {
       addError(e);
@@ -486,6 +497,7 @@ export default function Chat() {
         <div className="content">
           {view === "stats" && <Dashboard />}
           {view === "models" && <Models />}
+          {view === "pc" && <PcPage />}
           {view === "router" && <RouterPage />}
           {view === "multi" && <MultiAI />}
           {view === "agent" && <AgentPage />}
@@ -494,7 +506,7 @@ export default function Chat() {
           {view === "info" && (
             <div className="info">
               <h2>PRISM {appVer ? `v${appVer}` : ""}</h2>
-              <p>Локальный ИИ-помощник для Windows. Ответы генерирует модель на вашем компьютере через Ollama, без облака и ключей.</p>
+              <p>ИИ-ассистент для Windows. Локальные модели (Ollama, llama.cpp) работают на вашем компьютере без интернета. Облачные провайдеры необязательны: подключаются по вашим ключам и по умолчанию отключены (страница «Роутер»).</p>
               <ul>
                 <li><b>Версия PRISM:</b> {appVer || "…"}</li>
                 <li><b>Ollama:</b> {oll ? (oll.state === "running" ? `работает${oll.version ? `, версия ${oll.version}` : ""}` : oll.state === "not_running" ? "установлен, не запущен" : "не установлен") : "проверка…"}</li>
@@ -519,8 +531,21 @@ export default function Chat() {
             </div>
           )}
 
+          {upd && (
+            <div className="banner">
+              Вышла новая версия PRISM {upd.latest}.
+              <button className="txt-btn on" onClick={() => void openUrl(upd.asset ?? upd.url)}>Скачать</button>
+              <button className="txt-btn" onClick={() => setUpd(null)}>Позже</button>
+            </div>
+          )}
           {view === "chat" && (
             <>
+              {truncated && (
+                <div className="banner">
+                  Показаны последние 400 сообщений диалога (так он открывается быстро).
+                  <button className="txt-btn" onClick={() => cidRef.current !== null && void open(cidRef.current, 20000)}>Показать всё</button>
+                </div>
+              )}
               {!ready && oll && (
                 <div className="banner">
                   Локальная модель не готова: {stateText.toLowerCase()}.

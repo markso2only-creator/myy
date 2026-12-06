@@ -1,7 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { Role } from "../api";
+type Role = "user" | "assistant";
 
 export default function Message({ role, content }: { role: Role; content: string }) {
   if (role === "user") {

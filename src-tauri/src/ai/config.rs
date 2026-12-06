@@ -141,6 +141,7 @@ pub fn start_ollama() -> Result<(), String> {
 /// Скачивание выбранной пользователем модели. Прогресс — событие `pull-progress`.
 #[tauri::command]
 pub async fn pull_model(app: AppHandle, name: String) -> Result<(), String> {
+    crate::net::require_online()?;
     let name = name.trim().to_string();
     let ok = !name.is_empty()
         && name.len() <= 100

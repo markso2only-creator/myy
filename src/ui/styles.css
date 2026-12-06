@@ -1,7 +1,14 @@
 @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 html, body, #root { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-body { font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color: var(--fgh,#eaf2ff); }
+/* Шрифт Anton (SIL OFL 1.1, public/fonts/Anton-OFL.txt) подключён локально. В Anton нет кириллицы:
+   русский текст отображается запасным плотным шрифтом (Impact есть в Windows и содержит кириллицу). */
+@font-face { font-family: "Anton"; src: url("/fonts/Anton-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+:root { --font-ui: "Anton", Impact, "Arial Narrow", "Segoe UI Variable", "Segoe UI", sans-serif; }
+body { font-family: var(--font-ui); letter-spacing: .01em; font-synthesis: none; color: var(--fgh,#eaf2ff); }
+button, input, textarea, select { font-family: inherit; letter-spacing: inherit; }
+/* Обычный системный шрифт: Настройки → Оформление */
+html.font-system body, html.font-system button, html.font-system input, html.font-system textarea, html.font-system select { font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: normal; font-synthesis: weight style; }
 
 /* ---------- Sphere: ледяное стекло ---------- */
 .stage { width: 100%; height: 100%; display: grid; place-items: center; cursor: pointer; }
@@ -736,3 +743,18 @@ html.light .pill.cloud { color: #8a5a00; }
 body[data-window="full"] #root { animation: fullIn .22s var(--ease-out, ease-out) both; }
 html.lite body[data-window="full"] #root { animation: none; }
 @media (prefers-reduced-motion: reduce) { body[data-window="full"] #root { animation: none; } }
+
+/* Режим покоя сферы: после 3 минут бездействия анимации замирают, при наведении или смене состояния оживают */
+.orb[data-calm="1"], .orb[data-calm="1"] * { animation-play-state: paused !important; }
+
+/* ===== Кастомизация ПК ===== */
+.pc-row { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid rgba(var(--ov,255,255,255),.08); }
+.pc-row.off { opacity: .55; }
+.pc-info { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pc-info span { font-size: 11.5px; color: rgba(var(--fg,234,242,255),.55); }
+.pc-ctl { flex: 0 1 auto; }
+.pc-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.txt-btn.draft { outline: 2px dashed var(--hi,#8fd3ff); outline-offset: 1px; }
+.pc-wall { display: flex; flex-direction: column; gap: 4px; min-width: 260px; }
+.pc-msg.ok { color: var(--okt,#7dffb0); }
+.pc input[type="color"] { width: 44px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }

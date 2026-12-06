@@ -83,7 +83,7 @@ pub async fn multi_ask(app: AppHandle, prompt: String, models: Vec<String>, run:
                 continue;
             }
             let cfg = AiSettings { host: base.host.clone(), model: m, system_prompt: String::new(), remote };
-            if router::cfg_is_cloud(&cfg) && !cloud_ok {
+            if router::cfg_is_cloud(&cfg) && (!cloud_ok || crate::net::is_offline()) {
                 let _ = app.emit(
                     "multi-done",
                     MultiDone { run, model: providers::display_name(&cfg.model), ms: 0, chars: 0, error: Some("Облачные запросы отключены в настройках приватности (раздел «Роутер»)".into()), cancelled: false },

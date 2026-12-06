@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, AiSettings, OllamaStatus, WebMode } from "./api";
-import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite } from "./theme";
+import { api, AiSettings, OllamaStatus, WebMode, isRemote } from "./api";
+import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite, getFontAnton, setFontAnton } from "./theme";
 import Memory from "./Memory";
 import Providers from "./Providers";
 import { VoiceSettingsPanel } from "./VoiceUi";
 import { VisionSettingsPanel } from "./VisionUi";
+import { UpdatePanel } from "./UpdateUi";
 import { RECOMMENDED } from "./catalog";
 
 // Небольшие квантованные модели: подходят для 4 ГБ видеопамяти и 8 ГБ ОЗУ.
@@ -33,6 +34,7 @@ export default function Settings({ onBack, onSaved }: Props) {
   const [hue, setHue] = useState(getHue());
   const [scale, setScaleS] = useState(getScale());
   const [lite, setLiteS] = useState(getLite());
+  const [anton, setAnton] = useState(getFontAnton());
   const [custom, setCustom] = useState("");
   const [pull, setPull] = useState<Pull | null>(null);
   const [auto, setAuto] = useState(false);
@@ -55,7 +57,8 @@ export default function Settings({ onBack, onSaved }: Props) {
     api.sphereVisible().then(setSphereOn).catch(() => {});
     api.webMode().then(setWeb).catch(() => {});
     void refresh();
-    const t = setInterval(refresh, 4000);
+    // Статус Ollama обновляем раз в 6 секунд и только пока окно видно.
+    const t = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 6000);
     const un = listen<{ name: string; status: string; total: number; completed: number }>("pull-progress", (e) => {
       const p = e.payload;
       setPull({ name: p.name, status: p.status, pct: p.total > 0 ? Math.round((p.completed * 100) / p.total) : null });
@@ -70,6 +73,7 @@ export default function Settings({ onBack, onSaved }: Props) {
   useEffect(() => {
     const cur = sRef.current;
     if (!st || !cur || st.state !== "running" || st.models.length === 0) return;
+    if (isRemote(cur.model)) return; // облачную модель не подменяем локальной
     if (!st.models.some((m) => m.name === cur.model)) {
       const next = { ...cur, model: st.models[0].name };
       setS(next);
@@ -78,7 +82,7 @@ export default function Settings({ onBack, onSaved }: Props) {
   }, [st]);
 
   useEffect(() => {
-    if (st && s) onSaved(st.state === "running" && st.models.some((m) => m.name === s.model));
+    if (st && s) onSaved(isRemote(s.model) || (st.state === "running" && st.models.some((m) => m.name === s.model)));
   }, [st, s, onSaved]);
 
   if (!s) return <main className="panel-body"><p className="empty">{msg?.text ?? "Загрузка…"}</p></main>;
@@ -206,7 +210,7 @@ export default function Settings({ onBack, onSaved }: Props) {
             placeholder="или своё имя модели, например phi3:mini"
             disabled={!!pull}
           />
-          <p className="hint">Рассчитано на GTX 1050 Ti (4 ГБ) и 8 ГБ ОЗУ: берите модели до ~3–4 млрд параметров. Для максимальной скорости ответов берите qwen3:0.6b, granite4:1b или qwen2.5:1.5b (чем меньше модель, тем быстрее, но проще ответы). Ничего не скачивается без вашей команды.</p>
+          <p className="hint">Чем меньше модель, тем быстрее ответы, но проще их качество. Для слабых ПК берите модели до 2–4 млрд параметров (например, qwen3:0.6b или qwen2.5:1.5b). Полный каталог с лицензиями и требованиями к ОЗУ — на экране «Модели». Ничего не скачивается без вашей команды.</p>
           {pull ? (
             <>
               <div className="progress"><div style={{ width: `${pull.pct ?? 5}%` }} /></div>
@@ -241,6 +245,10 @@ export default function Settings({ onBack, onSaved }: Props) {
         <label className="check">
           <input type="checkbox" checked={lite} onChange={(e) => { setLiteS(e.target.checked); setLite(e.target.checked); }} />
           Лёгкий режим: без анимаций и размытия (меньше нагрузка на слабый ПК)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={anton} onChange={(e) => { setAnton(e.target.checked); setFontAnton(e.target.checked); }} />
+          Шрифт Anton во всём интерфейсе (в нём нет кириллицы: русский текст рисуется плотным запасным шрифтом Impact). Выключите для обычного шрифта Windows.
         </label>
         <p className="hint">Тема и режим применяются сразу ко всем окнам: сфере и полному окну.</p>
       </div>
@@ -285,6 +293,8 @@ export default function Settings({ onBack, onSaved }: Props) {
         <summary className="hint">Изображения (Vision) и конфиденциальность</summary>
         <VisionSettingsPanel />
       </details>
+
+      <UpdatePanel />
 
       <Providers />
 

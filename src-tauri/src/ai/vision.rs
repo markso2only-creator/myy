@@ -97,6 +97,9 @@ const ADVICE: &str = "Скачайте локальную vision-модель (�
 pub async fn select(h: &History, cfg: AiSettings) -> Result<Target, VisionErr> {
     // Выбрана облачная модель — изображение пойдёт облаку (нужно разрешение и согласие).
     if cfg.remote.is_some() {
+        if crate::net::guard_url(&cfg.remote.as_ref().map(|r| r.base_url.clone()).unwrap_or_default()).is_err() {
+            return Err(VisionErr { kind: "cloud_blocked", msg: crate::net::OFFLINE_MSG.into() });
+        }
         if !router::load(h).cloud_allowed {
             return Err(VisionErr { kind: "cloud_blocked", msg: "Выбрана облачная модель, а облако запрещено в настройках приватности (страница «Роутер»). Выберите локальную vision-модель.".into() });
         }
@@ -128,7 +131,7 @@ pub async fn select(h: &History, cfg: AiSettings) -> Result<Target, VisionErr> {
     }
     // Запасной вариант — облачная vision-модель, если пользователь сам её назначил и облако разрешено.
     let cloud_model = setting(h, "vision.cloud_model");
-    if !cloud_model.is_empty() && router::load(h).cloud_allowed {
+    if !cloud_model.is_empty() && router::load(h).cloud_allowed && !crate::net::is_offline() {
         if let Some(r) = providers::resolve(h, &cloud_model) {
             let mut c = cfg.clone();
             c.model = cloud_model.clone();

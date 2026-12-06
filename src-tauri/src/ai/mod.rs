@@ -123,7 +123,7 @@ pub async fn send_message(
         for im in &imgs {
             vision::store(&h, user.id, im)?;
         }
-        let all = h.messages(conversation_id).map_err(|e| e.to_string())?;
+        let all = h.messages_tail(conversation_id, 40).map_err(|e| e.to_string())?;
         let mode = config::web_mode(&h);
         (user, config::load(&h), all, mode)
     };

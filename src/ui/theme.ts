@@ -26,11 +26,14 @@ const KEY = "prism.theme";
 const HUE_KEY = "prism.theme.hue";
 const SCALE_KEY = "prism.scale";
 const LITE_KEY = "prism.lite";
+const FONT_KEY = "prism.font";
 const rd = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const wr = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 export const getScale = () => Math.min(130, Math.max(85, Number(rd(SCALE_KEY)) || 100));
 export const getLite = () => rd(LITE_KEY) === "1";
 export const setScale = (v: number) => { wr(SCALE_KEY, String(v)); applyTheme(); };
+export const getFontAnton = () => rd(FONT_KEY) !== "system";
+export const setFontAnton = (on: boolean) => { wr(FONT_KEY, on ? "anton" : "system"); applyTheme(); };
 export const setLite = (on: boolean) => { wr(LITE_KEY, on ? "1" : "0"); applyTheme(); };
 
 function hsl(h: number, s: number, l: number): [number, number, number] {
@@ -70,6 +73,7 @@ export const getHue = () => { try { return Number(localStorage.getItem(HUE_KEY) 
 
 export function applyTheme() {
   document.documentElement.classList.toggle("lite", getLite());
+  document.documentElement.classList.toggle("font-system", !getFontAnton());
   // масштаб только у полного окна: панель и сфера имеют фиксированный размер
   if (document.body.dataset.window === "full") (document.body.style as CSSStyleDeclaration & { zoom: string }).zoom = String(getScale() / 100);
   const root = document.documentElement.style;
@@ -99,5 +103,5 @@ export function setTheme(id: string, hue?: number) {
 export function initTheme() {
   applyTheme();
   window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", () => { if (getThemeId() === "auto") applyTheme(); });
-  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY) applyTheme(); });
+  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY || e.key === FONT_KEY) applyTheme(); });
 }

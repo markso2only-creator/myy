@@ -1,7 +1,7 @@
 {
   "name": "prism-desktop",
   "private": true,
-  "version": "20.0.0",
+  "version": "22.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
