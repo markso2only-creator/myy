@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "PRISM windows",
-  "windows": ["sphere", "panel", "full"],
+  "windows": ["sphere", "full"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

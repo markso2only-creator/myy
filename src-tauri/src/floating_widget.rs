@@ -1,15 +1,12 @@
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Window, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
 
 use crate::storage::Storage;
 
-/// Отступы (логические px) и размер чата — должен совпадать с tauri.conf.json.
+/// Отступ сферы от края рабочей области (логические px).
 const MARGIN: f64 = 8.0;
-const PANEL_W: f64 = 440.0;
-const PANEL_H: f64 = 172.0; // компактная панель
-const PANEL_H_EXP: f64 = 520.0; // панель с ответом
 const STATES: [&str; 5] = ["idle", "listening", "thinking", "speaking", "error"];
 
 static STATE_GEN: AtomicU64 = AtomicU64::new(0);
@@ -99,120 +96,22 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     };
     sphere.set_position(pos)?;
     sphere.set_always_on_top(true)?;
-    sphere.show()?;
+    if !saved.sphere_hidden {
+        sphere.show()?;
+    }
     // Размер мог измениться при смене DPI на другом мониторе.
     fit_sphere(app);
     Ok(())
 }
 
-/// Чат над сферой, по её правому краю, в рабочей области монитора сферы.
-// ---------- компактная панель и полное окно ----------
+// ---------- полное окно ----------
 
 #[derive(Default)]
 pub struct FullView(Mutex<Option<String>>);
 
-static PANEL_EXPANDED: AtomicBool = AtomicBool::new(false);
-
-/// Прямоугольник панели (физические px): над сферой, по её центру, внутри рабочей области.
-fn panel_rect(app: &AppHandle, expanded: bool) -> Result<(i32, i32, i32, i32, f64), String> {
-    let sphere = app.get_webview_window("sphere").ok_or("нет sphere")?;
-    let sp = sphere.outer_position().map_err(|e| e.to_string())?;
-    let ss = sphere.outer_size().map_err(|e| e.to_string())?;
-    let sf = sphere.scale_factor().map_err(|e| e.to_string())?;
-    let w = (PANEL_W * sf) as i32;
-    let h = ((if expanded { PANEL_H_EXP } else { PANEL_H }) * sf) as i32;
-    let (sw, sh) = (ss.width as i32, ss.height as i32);
-
-    let mut x = sp.x + sw / 2 - w / 2;
-    let mut y = sp.y + (10.0 * sf) as i32 - h; // нижний край панели чуть заходит на поле сферы
-    if let Some(r) = work_area_at(app, sp.x + sw / 2, sp.y + sh / 2, false) {
-        let m = (MARGIN * sf) as i32;
-        x = x.clamp(r.left + m, (r.right - w - m).max(r.left));
-        y = y.max(r.top);
-    }
-    Ok((x, y, w, h, sf))
-}
-
-fn place_panel(app: &AppHandle) -> Result<(), String> {
-    let Some(p) = app.get_webview_window("panel") else { return Ok(()) };
-    let (x, y, w, h, _) = panel_rect(app, PANEL_EXPANDED.load(Ordering::SeqCst))?;
-    p.set_size(PhysicalSize::new(w as u32, h as u32)).map_err(|e| e.to_string())?;
-    p.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string())
-}
-
-/// Открыть/закрыть компактную панель. Окно создаётся при открытии (сразу видимым)
-/// и уничтожается при закрытии. Вызывать НЕ из главного потока.
-pub fn toggle_panel_blocking(app: &AppHandle) -> Result<bool, String> {
-    let r = toggle_panel_inner(app);
-    crate::storage::log(app, &format!("toggle_panel -> {r:?}"));
-    if r.is_err() {
-        flash_error(app);
-    }
-    r
-}
-
-#[tauri::command]
-pub async fn toggle_panel(app: AppHandle) -> Result<bool, String> {
-    toggle_panel_blocking(&app)
-}
-
-fn toggle_panel_inner(app: &AppHandle) -> Result<bool, String> {
-    if app.get_webview_window("panel").is_some() {
-        close_panel_animated(app);
-        return Ok(false);
-    }
-    PANEL_EXPANDED.store(false, Ordering::SeqCst);
-    let (x, y, _, _, sf) = panel_rect(app, false)?;
-    tauri::WebviewWindowBuilder::new(app, "panel", tauri::WebviewUrl::App("index.html".into()))
-        .title("PRISM")
-        .inner_size(PANEL_W, PANEL_H)
-        .position(x as f64 / sf, y as f64 / sf)
-        .transparent(true)
-        .decorations(false)
-        .shadow(false)
-        .resizable(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .focused(true)
-        .build()
-        .map_err(|e| e.to_string())?;
-    Ok(true)
-}
-
-/// Панель сама проигрывает анимацию закрытия (событие), затем окно уничтожается.
-pub fn close_panel_animated(app: &AppHandle) {
-    if app.get_webview_window("panel").is_none() {
-        return;
-    }
-    let _ = app.emit_to("panel", "panel-closing", ());
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(220));
-        if let Some(p) = app.get_webview_window("panel") {
-            let _ = p.destroy();
-        }
-    });
-}
-
-fn destroy_panel_now(app: &AppHandle) {
-    if let Some(p) = app.get_webview_window("panel") {
-        let _ = p.destroy();
-    }
-}
-
-#[tauri::command]
-pub async fn close_panel(app: AppHandle) {
-    close_panel_animated(&app);
-}
-
-/// Панель растёт вверх (для ответа) и возвращается к компактному виду.
-#[tauri::command]
-pub async fn panel_set_expanded(app: AppHandle, expanded: bool) -> Result<(), String> {
-    PANEL_EXPANDED.store(expanded, Ordering::SeqCst);
-    place_panel(&app)
-}
-
-/// Полное окно PRISM (история, настройки). Закрытие окна не завершает приложение.
+/// Полное окно PRISM (чат, история, модели, агент, настройки). Закрытие окна не завершает приложение:
+/// сфера продолжает работать. Диалог, модель и режим хранятся в общей базе и настройках, а не в окне,
+/// поэтому при повторном открытии продолжается тот же диалог.
 pub fn open_full_blocking(app: &AppHandle, view: &str) -> Result<(), String> {
     *app.state::<FullView>().0.lock().unwrap() = Some(view.to_string());
     if let Some(w) = app.get_webview_window("full") {
@@ -230,10 +129,10 @@ pub fn open_full_blocking(app: &AppHandle, view: &str) -> Result<(), String> {
             .decorations(false) // своя панель заголовка в интерфейсе
             .shadow(true)
             .theme(Some(tauri::Theme::Dark))
+            .focused(true)
             .build()
             .map_err(|e| e.to_string())?;
     }
-    close_panel_animated(app);
     Ok(())
 }
 
@@ -298,15 +197,44 @@ pub fn sphere_drag_finished(app: AppHandle) {
     }
 }
 
+/// Показать или скрыть сферу и запомнить выбор (приложение остаётся доступно из трея и по Ctrl+Alt+Space).
+pub fn apply_sphere_visible(app: &AppHandle, visible: bool) {
+    if let Some(s) = app.get_webview_window("sphere") {
+        if visible {
+            let _ = s.show();
+            fit_sphere(app);
+        } else {
+            let _ = s.hide();
+        }
+    }
+    app.state::<Storage>().update(|st| st.sphere_hidden = !visible);
+}
+
 /// Показать/скрыть сферу (из трея).
 pub fn toggle_sphere(app: &AppHandle) {
-    if let Some(s) = app.get_webview_window("sphere") {
-        if s.is_visible().unwrap_or(false) {
-            let _ = s.hide();
-            destroy_panel_now(app);
-        } else {
-            let _ = s.show();
-        }
+    let visible = app
+        .get_webview_window("sphere")
+        .map(|s| s.is_visible().unwrap_or(false))
+        .unwrap_or(false);
+    apply_sphere_visible(app, !visible);
+}
+
+#[tauri::command]
+pub fn get_sphere_visible(app: AppHandle) -> bool {
+    !app.state::<Storage>().get().sphere_hidden
+}
+
+#[tauri::command]
+pub fn set_sphere_visible(app: AppHandle, visible: bool) {
+    apply_sphere_visible(&app, visible);
+}
+
+/// Быстрый вызов чата (горячая клавиша, трей): открывает полное окно на чате и ставит курсор в поле ввода.
+pub fn quick_chat(app: &AppHandle) {
+    let r = open_full_blocking(app, "chat");
+    crate::storage::log(app, &format!("quick_chat -> {r:?}"));
+    if r.is_ok() {
+        let _ = app.emit_to("full", "focus-input", ());
     }
 }
 
@@ -317,12 +245,6 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             if window.label() == "sphere" {
                 api.prevent_close();
                 let _ = window.hide();
-            }
-        }
-        WindowEvent::Moved(_) if window.label() == "sphere" => {
-            let app = window.app_handle();
-            if app.get_webview_window("panel").is_some() {
-                let _ = place_panel(app);
             }
         }
         _ => {}
@@ -354,7 +276,7 @@ fn finish_press(app: &AppHandle, start: Option<PhysicalPosition<i32>>) {
         sphere_drag_finished(app.clone());
     } else {
         let _ = app.emit("sphere-click", ());
-        let _ = toggle_panel_blocking(app);
+        let _ = open_full_blocking(app, "chat");
     }
 }
 

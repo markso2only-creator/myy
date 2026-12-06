@@ -36,6 +36,7 @@ export default function Settings({ onBack, onSaved }: Props) {
   const [custom, setCustom] = useState("");
   const [pull, setPull] = useState<Pull | null>(null);
   const [auto, setAuto] = useState(false);
+  const [sphereOn, setSphereOn] = useState(true);
   const [web, setWeb] = useState<WebMode>("auto");
   const sRef = useRef<AiSettings | null>(null);
   sRef.current = s;
@@ -51,6 +52,7 @@ export default function Settings({ onBack, onSaved }: Props) {
   useEffect(() => {
     api.settings().then(setS).catch((e) => setMsg({ ok: false, text: String(e) }));
     api.autostart().then(setAuto).catch(() => {});
+    api.sphereVisible().then(setSphereOn).catch(() => {});
     api.webMode().then(setWeb).catch(() => {});
     void refresh();
     const t = setInterval(refresh, 4000);
@@ -115,6 +117,16 @@ export default function Settings({ onBack, onSaved }: Props) {
     } finally {
       setPull(null);
       void refresh();
+    }
+  };
+
+  const toggleSphere = async (on: boolean) => {
+    setSphereOn(on);
+    try {
+      await api.setSphereVisible(on);
+    } catch (e) {
+      setSphereOn(!on);
+      setMsg({ ok: false, text: String(e) });
     }
   };
 
@@ -230,7 +242,7 @@ export default function Settings({ onBack, onSaved }: Props) {
           <input type="checkbox" checked={lite} onChange={(e) => { setLiteS(e.target.checked); setLite(e.target.checked); }} />
           Лёгкий режим: без анимаций и размытия (меньше нагрузка на слабый ПК)
         </label>
-        <p className="hint">Тема и режим применяются сразу ко всем окнам: сфере, панели и чату.</p>
+        <p className="hint">Тема и режим применяются сразу ко всем окнам: сфере и полному окну.</p>
       </div>
 
       <label className="check">
@@ -242,6 +254,11 @@ export default function Settings({ onBack, onSaved }: Props) {
         </select>
       </label>
       <p className="hint">В режиме «Авто» PRISM сам ищет только свежие факты (новости, погода, курсы, версии); приветствия и обычные вопросы остаются без интернета и отвечают быстрее. Когда поиск идёт: текст вашего вопроса отправляется в поисковую систему DuckDuckGo (запасной вариант — Wikipedia), найденные страницы загружаются напрямую. История чата и ответы не отправляются. Ответ формирует локальная модель по найденным материалам и указывает источники.</p>
+
+      <label className="check">
+        <input type="checkbox" checked={sphereOn} onChange={(e) => void toggleSphere(e.target.checked)} />
+        Показывать плавающую сферу поверх окон (если скрыть — PRISM открывается из трея или по Ctrl+Alt+Space)
+      </label>
 
       <label className="check">
         <input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} />

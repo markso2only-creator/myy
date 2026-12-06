@@ -11,6 +11,8 @@ pub struct Settings {
     pub sphere_y: Option<i32>,
     pub autostart_initialized: bool,
     pub autostart_disabled: bool,
+    /// Пользователь скрыл сферу (приложение доступно из трея и по горячей клавише).
+    pub sphere_hidden: bool,
 }
 
 pub struct Storage {

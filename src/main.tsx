@@ -4,7 +4,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Sphere from "./ui/Sphere";
 import Chat from "./ui/Chat";
-import Compact from "./ui/Compact";
 import { initTheme } from "./ui/theme";
 import "./ui/styles.css";
 
@@ -34,6 +33,6 @@ initTheme();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Boundary>{label === "panel" ? <Compact /> : label === "full" ? <Chat /> : <Sphere />}</Boundary>
+    <Boundary>{label === "full" ? <Chat /> : <Sphere />}</Boundary>
   </React.StrictMode>
 );

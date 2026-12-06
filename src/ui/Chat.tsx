@@ -161,6 +161,7 @@ export default function Chat() {
       // Раздел, который просили открыть из компактной панели.
       const v = await invoke<string | null>("take_full_view").catch(() => null);
       if (v === "settings" || v === "history" || v === "info" || v === "stats") setView(v);
+      else setTimeout(() => inputRef.current?.focus(), 150);
     })();
     api.webMode().then(setWebMode).catch(() => {});
     void checkStatus();
@@ -182,6 +183,11 @@ export default function Chat() {
   }, [open, refresh]);
 
   useEffect(() => {
+    // Быстрый вызов (Ctrl+Alt+Space, трей): курсор сразу в поле ввода.
+    const unFocus = listen("focus-input", () => {
+      setView("chat");
+      setTimeout(() => inputRef.current?.focus(), 80);
+    });
     const un = listen<string>("full-view", (e) => {
       const v = e.payload;
       if (v === "settings" || v === "history" || v === "chat" || v === "info") {
@@ -191,6 +197,7 @@ export default function Chat() {
     });
     return () => {
       un.then((f) => f());
+      unFocus.then((f) => f());
     };
   }, [refresh]);
 
@@ -466,6 +473,7 @@ export default function Chat() {
                 ))}
               </select>
             )}
+            <button className="txt-btn" onClick={() => wc("close")} title="Закрыть окно: PRISM продолжит работать в виде сферы">В сферу</button>
             <button className="txt-btn" onClick={() => void copyChat()} disabled={msgs.length === 0} title="Скопировать диалог в Markdown">{copied ? "Скопировано" : "Копировать чат"}</button>
           </div>
           <div className="wc">

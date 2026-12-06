@@ -12,6 +12,12 @@ mod voice;
 
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+/// Быстрый вызов чата.
+fn quick_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
+}
 
 #[tauri::command]
 fn log_line(app: tauri::AppHandle, msg: String) {
@@ -44,20 +50,29 @@ pub fn run() {
     stats::init();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if shortcut == &quick_shortcut() && event.state() == ShortcutState::Pressed {
+                        let a = app.clone();
+                        std::thread::spawn(move || floating_widget::quick_chat(&a));
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
         ))
         .invoke_handler(tauri::generate_handler![
-            floating_widget::toggle_panel,
-            floating_widget::close_panel,
-            floating_widget::panel_set_expanded,
             floating_widget::open_full,
             floating_widget::take_full_view,
             floating_widget::window_control,
             floating_widget::set_sphere_state,
             floating_widget::sphere_drag_finished,
             floating_widget::sphere_press,
+            floating_widget::get_sphere_visible,
+            floating_widget::set_sphere_visible,
             autostart::get_autostart,
             autostart::set_autostart,
             storage::history::list_conversations,
@@ -150,7 +165,7 @@ pub fn run() {
             app.manage(ai::planner::Planner::default());
             app.manage(ai::config::Pulls::default());
             app.manage(floating_widget::FullView::default());
-            storage::log(handle, "start PRISM v16");
+            storage::log(handle, "start PRISM v20");
 
             voice::cleanup_tmp(handle);
             autostart::ensure_on_start(handle);
@@ -162,6 +177,10 @@ pub fn run() {
             });
 
             floating_widget::setup(handle)?;
+            if let Err(e) = app.global_shortcut().register(quick_shortcut()) {
+                // Сочетание могло быть занято другой программой — это не критично.
+                storage::log(handle, &format!("горячая клавиша Ctrl+Alt+Space не зарегистрирована: {e}"));
+            }
             tray::setup(handle)?;
             Ok(())
         })
