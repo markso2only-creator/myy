@@ -1,4 +1,5 @@
 
+
 name: build-windows
 
 on:
@@ -6,15 +7,30 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout latest source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Show source revision
+        shell: pwsh
+        run: |
+          Write-Host "Commit: $(git rev-parse HEAD)"
+          Write-Host "Branch: $(git branch --show-current)"
+          Write-Host "Build time: $(Get-Date -Format o)"
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -23,10 +39,18 @@ jobs:
           workspaces: "src-tauri"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build frontend
         run: npm run build
+
+      - name: Verify frontend output
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist")) {
+            throw "Frontend dist folder not found. Check Vite/Tauri configuration."
+          }
+          Get-ChildItem dist -Recurse | Select-Object -First 20
 
       - name: Build PRISM
         run: npm run tauri build
@@ -34,8 +58,8 @@ jobs:
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: PRISM-v0.9.0
+          name: PRISM-${{ github.sha }}
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
-
+          if-no-files-found: error
