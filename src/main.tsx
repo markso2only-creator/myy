@@ -5,6 +5,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import Sphere from "./ui/Sphere";
 import { initTheme } from "./ui/theme";
 import "./ui/styles.css";
+import Widget from "./ui/Widget";
+import { readPrefs, WIDGET_KEY } from "./ui/widgetPrefs";
 
 // Окну сферы код чата не нужен: он грузится только в полном окне.
 const Chat = React.lazy(() => import("./ui/Chat"));
@@ -32,9 +34,11 @@ class Boundary extends React.Component<{ children: React.ReactNode }, { err: str
 const label = getCurrentWindow().label;
 document.body.dataset.window = label;
 initTheme();
+// Виджет восстанавливается при запуске вместе со сферой.
+if (label === "sphere" && readPrefs(localStorage.getItem(WIDGET_KEY)).on) void invoke("widget_show", { on: true });
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Boundary><React.Suspense fallback={null}>{label === "full" ? <Chat /> : <Sphere />}</React.Suspense></Boundary>
+    <Boundary><React.Suspense fallback={null}>{label === "full" ? <Chat /> : label === "widget" ? <Widget /> : <Sphere />}</React.Suspense></Boundary>
   </React.StrictMode>
 );

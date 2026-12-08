@@ -1,12 +1,14 @@
 // Экспорт и импорт настроек оформления PRISM. Ключи API и переписка сюда не входят.
 import { THEMES } from "./theme";
+import { parseGen } from "./themeGen";
 
 export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const UNDO = "prism.settings.undo";
 const num = (min: number, max: number) => (v: string) => /^\d+$/.test(v) && Number(v) >= min && Number(v) <= max;
 const flag = (v: string) => v === "0" || v === "1";
 const RULES: Record<string, (v: string) => boolean> = {
-  "prism.theme": (v) => THEMES.some((t) => t.id === v),
+  "prism.theme": (v) => v === "generated" || THEMES.some((t) => t.id === v),
+  "prism.gen": (v) => { try { parseGen(v); return true; } catch { return false; } },
   "prism.theme.hue": num(0, 360),
   "prism.scale": num(85, 130),
   "prism.lite": flag,
@@ -51,4 +53,19 @@ export function undoImport(s: Store) {
   if (!saved) return;
   write(s, (JSON.parse(saved) as { values: Values }).values);
   s.removeItem(UNDO);
+}
+
+const PROFILES = "prism.profiles";
+
+export function profiles(s: Store): Record<string, string> {
+  try { return JSON.parse(s.getItem(PROFILES) ?? "{}") as Record<string, string>; } catch { return {}; }
+}
+export function saveProfile(s: Store, name: string) {
+  if (!name.trim()) throw new Error("Введите название.");
+  s.setItem(PROFILES, JSON.stringify({ ...profiles(s), [name.trim()]: exportSettings(s) }));
+}
+export function deleteProfile(s: Store, name: string) {
+  const all = profiles(s);
+  delete all[name];
+  s.setItem(PROFILES, JSON.stringify(all));
 }

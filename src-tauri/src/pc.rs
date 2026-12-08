@@ -62,7 +62,7 @@ pub struct BackupView {
 
 // ---------- реестр ----------
 #[cfg(windows)]
-fn reg(args: &[&str]) -> Result<String, String> {
+pub(crate) fn reg(args: &[&str]) -> Result<String, String> {
     use std::os::windows::process::CommandExt;
     let out = std::process::Command::new("reg")
         .args(args)
@@ -77,7 +77,7 @@ fn reg(args: &[&str]) -> Result<String, String> {
 }
 
 #[cfg(not(windows))]
-fn reg(_: &[&str]) -> Result<String, String> {
+pub(crate) fn reg(_: &[&str]) -> Result<String, String> {
     Err("Кастомизация доступна только в Windows".into())
 }
 

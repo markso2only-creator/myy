@@ -436,3 +436,29 @@ pub async fn warmup_model(app: AppHandle) -> Result<(), String> {
     storage::log(&app, &format!("warmup: модель {} загружена", cfg.model));
     Ok(())
 }
+
+/// Палитра по описанию от локальной модели. Ответ проверяет интерфейс (themeGen.ts).
+#[tauri::command]
+pub async fn theme_ai(app: AppHandle, description: String) -> Result<String, String> {
+    let cfg = {
+        let h = app.state::<History>();
+        config::load(&h)
+    };
+    if cfg.model.trim().is_empty() || cfg.remote.is_some() {
+        return Err("Нужна локальная модель Ollama. Выберите её или создайте тему без ИИ.".into());
+    }
+    let system = "Подбери палитру интерфейса. Ответь только JSON: {\"name\":строка,\"h\":0-360,\"h2\":0-360,\"sat\":10-95,\"bgSat\":5-55,\"light\":bool,\"mono\":bool}";
+    let user: String = description.chars().take(500).collect();
+    let messages = vec![
+        serde_json::json!({ "role": "system", "content": system }),
+        serde_json::json!({ "role": "user", "content": user }),
+    ];
+    let cancel = tokio::sync::Notify::new();
+    let mut out = String::new();
+    let run = ollama::stream_chat(&cfg.host, &cfg.model, messages, NUM_CTX, 200, &cancel, |d| out.push_str(d));
+    tokio::time::timeout(std::time::Duration::from_secs(90), run)
+        .await
+        .map_err(|_| "Модель не ответила за 90 секунд".to_string())?
+        .map_err(|_| "Ollama не ответила. Проверьте, что она запущена.".to_string())?;
+    Ok(out)
+}

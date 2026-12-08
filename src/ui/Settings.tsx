@@ -4,6 +4,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, AiSettings, OllamaStatus, WebMode, isRemote } from "./api";
 import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite, getFontAnton, setFontAnton, getAppleLook, setAppleLook } from "./theme";
 import SettingsBackup from "./SettingsBackup";
+import ThemeGenerator from "./ThemeGenerator";
+import WidgetSettings from "./WidgetSettings";
 import Memory from "./Memory";
 import Providers from "./Providers";
 import { VoiceSettingsPanel } from "./VoiceUi";
@@ -224,6 +226,10 @@ export default function Settings({ onBack, onSaved }: Props) {
           )}
         </>
       )}
+
+      <WidgetSettings />
+
+      <ThemeGenerator onChanged={() => setThemeId(getThemeId())} />
 
       <SettingsBackup onChanged={() => { setThemeId(getThemeId()); setHue(getHue()); setScaleS(getScale()); }} />
 

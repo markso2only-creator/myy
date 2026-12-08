@@ -1,3 +1,4 @@
+import { parseGen, Gen } from "./themeGen";
 // Темы оформления. Переменные ставятся на <html>; без темы («default») действуют цвета из styles.css.
 // Тема хранится в localStorage: окна сферы, панели и чата делят один origin, поэтому
 // событие "storage" мгновенно переключает тему во всех открытых окнах.
@@ -89,6 +90,11 @@ export function themeVars(t: Theme): Record<string, string> {
   };
 }
 
+const GEN_KEY = "prism.gen";
+export const genTheme = (g: Gen): Theme => ({ ...g, id: "generated", swatch: "" });
+export const getGen = (): Gen | null => { try { return parseGen(rd(GEN_KEY) ?? ""); } catch { return null; } };
+export function applyGen(g: Gen) { wr(GEN_KEY, JSON.stringify(g)); setTheme("generated"); }
+
 const ALL = ["--ac", "--acl", "--g1", "--g2", "--hi", "--bgA", "--bgB", "--bg0", "--bg1", "--fg", "--fgh", "--fgm", "--ov", "--sh", "--inp", "--errt", "--okt", "--optbg"];
 
 // Для новых установок (тема ещё не выбрана) по умолчанию действует Apple Planet.
@@ -105,7 +111,8 @@ export function applyTheme() {
   ALL.forEach((v) => root.removeProperty(v));
   let id = getThemeId();
   if (id === "auto") id = window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "default";
-  const t = THEMES.find((x) => x.id === id);
+  const gen = id === "generated" ? getGen() : null;
+  const t = gen ? genTheme(gen) : THEMES.find((x) => x.id === id);
   const light = !!t?.light;
   document.documentElement.classList.toggle("light", light);
   document.documentElement.classList.toggle("apple", !!t?.apple || getAppleLook());
@@ -138,5 +145,5 @@ export function initTheme() {
   if (!rd("prism.mac28")) { wr(KEY, "mac"); wr(APPLE_KEY, "1"); wr("prism.mac28", "1"); }
   applyTheme();
   window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", () => { if (getThemeId() === "auto") applyTheme(); });
-  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY || e.key === FONT_KEY || e.key === APPLE_KEY) applyAnimated(); });
+  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY || e.key === FONT_KEY || e.key === APPLE_KEY || e.key === GEN_KEY) applyAnimated(); });
 }

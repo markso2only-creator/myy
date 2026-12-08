@@ -6,6 +6,7 @@ mod desktop_core;
 mod floating_widget;
 mod models;
 mod net;
+mod packs;
 mod pc;
 mod pc_core;
 mod perf;
@@ -15,6 +16,7 @@ mod tray;
 mod update;
 mod util;
 mod voice;
+mod widget;
 
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
@@ -98,6 +100,9 @@ pub fn run() {
             ai::send_message,
             ai::stop_generation,
             ai::warmup_model,
+            ai::theme_ai,
+            widget::widget_show,
+            widget::widget_stats,
             ai::planner::task_status,
             ai::planner::task_pause,
             ai::planner::task_resume,
@@ -158,6 +163,8 @@ pub fn run() {
             desktop::agent_settings_get,
             desktop::agent_settings_set,
             pc::pc_info,
+            packs::pack_apply,
+            packs::pack_restore,
             pc::pc_preview,
             pc::pc_apply,
             pc::pc_backups,

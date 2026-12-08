@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { canUndo, exportSettings, importSettings, undoImport } from "./settingsIO";
+import { canUndo, deleteProfile, exportSettings, importSettings, profiles, saveProfile, undoImport } from "./settingsIO";
 import { applyTheme } from "./theme";
 
 export default function SettingsBackup({ onChanged }: { onChanged: () => void }) {
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
+  const [name, setName] = useState("");
   const run = (action: () => void, done: string) => {
     try { action(); applyTheme(); onChanged(); setNote(done); }
     catch (e) { setNote(e instanceof Error ? e.message : String(e)); }
@@ -25,6 +26,15 @@ export default function SettingsBackup({ onChanged }: { onChanged: () => void })
         <button type="button" disabled={!text.trim()} onClick={() => run(() => importSettings(localStorage, text), "Настройки применены.")}>Импорт</button>{" "}
         <button type="button" disabled={!canUndo(localStorage)} onClick={() => run(() => undoImport(localStorage), "Прежние настройки возвращены.")}>Отменить импорт</button>
       </div>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Название конфигурации" />
+      <button type="button" disabled={!name.trim()} onClick={() => run(() => { saveProfile(localStorage, name); setName(""); }, "Конфигурация сохранена.")}>Сохранить текущую</button>
+      {Object.entries(profiles(localStorage)).map(([n, json]) => (
+        <div key={n}>
+          {n}{" "}
+          <button type="button" onClick={() => run(() => importSettings(localStorage, json), `Применено: ${n}`)}>Применить</button>{" "}
+          <button type="button" onClick={() => run(() => deleteProfile(localStorage, n), `Удалено: ${n}`)}>Удалить</button>
+        </div>
+      ))}
       {note && <p className="hint" role="status">{note}</p>}
     </div>
   );

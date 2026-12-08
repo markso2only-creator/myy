@@ -25,3 +25,15 @@ test("неверный файл ничего не меняет", () => {
   for (const text of [bad, "{", "null", '{"app":"prism","format":1,"values":{"toString":"1"}}']) assert.throws(() => importSettings(s, text));
   assert.equal(s.getItem("prism.theme"), null);
 });
+
+test("именованные конфигурации", async () => {
+  const { profiles, saveProfile, deleteProfile } = await import("../src/ui/settingsIO");
+  const s = store();
+  s.setItem("prism.theme", "green");
+  saveProfile(s, " Работа ");
+  s.setItem("prism.theme", "mac");
+  importSettings(s, profiles(s)["Работа"]);
+  assert.equal(s.getItem("prism.theme"), "green");
+  deleteProfile(s, "Работа");
+  assert.deepEqual(profiles(s), {});
+});

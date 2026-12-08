@@ -1,3 +1,4 @@
+import WindowsPacks from "./WindowsPacks";
 import { useCallback, useEffect, useState } from "react";
 import { api, PcInfo, PcSetting, PcChange, PcBackup, PcDesired } from "./api";
 
@@ -167,6 +168,7 @@ export default function PcPage() {
             : <button className="txt-btn" disabled={busy} onClick={() => setConfirm("reset")}>Вернуть стандартные настройки Windows</button>}
         </div>
       </div>
+      <WindowsPacks />
     </div>
   );
 }
