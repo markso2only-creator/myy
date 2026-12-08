@@ -4,6 +4,8 @@
 export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; light?: boolean; apple?: boolean; swatch: string }
 
 export const THEMES: Theme[] = [
+  { id: "mac", name: "macOS · тёмная", h: 211, h2: 211, apple: true, swatch: "linear-gradient(135deg,#1c1c1e 50%,#0a84ff 50%)" },
+  { id: "mac-light", name: "macOS · светлая", h: 211, h2: 211, light: true, apple: true, swatch: "linear-gradient(135deg,#f5f5f7 50%,#007aff 50%)" },
   // Apple Planet (v25): спокойная графитово-синяя палитра, системный шрифт, стеклянные панели, пружинные переходы
   { id: "planet", name: "Apple Planet", h: 212, h2: 196, sat: 82, bgSat: 14, apple: true, swatch: "radial-gradient(circle at 35% 30%,#cfe6ff,#3d8bff 45%,#0b1530)" },
   { id: "planet-light", name: "Apple Planet · светлая", h: 212, h2: 196, light: true, apple: true, swatch: "radial-gradient(circle at 35% 30%,#ffffff,#9cc7ff 50%,#4a8dff)" },
@@ -76,7 +78,7 @@ function vars(h: number, h2: number, sat = 90, bgSat = 45, dark = 1, light = fal
 const ALL = ["--ac", "--acl", "--g1", "--g2", "--hi", "--bgA", "--bgB", "--bg0", "--bg1", "--fg", "--fgh", "--fgm", "--ov", "--sh", "--inp", "--errt", "--okt", "--optbg"];
 
 // Для новых установок (тема ещё не выбрана) по умолчанию действует Apple Planet.
-export const DEFAULT_THEME = "planet";
+export const DEFAULT_THEME = "mac";
 export const getThemeId = () => { try { return localStorage.getItem(KEY) || DEFAULT_THEME; } catch { return DEFAULT_THEME; } };
 export const getHue = () => { try { return Number(localStorage.getItem(HUE_KEY) ?? 210) || 210; } catch { return 210; } };
 
@@ -93,6 +95,7 @@ export function applyTheme() {
   const light = !!t?.light;
   document.documentElement.classList.toggle("light", light);
   document.documentElement.classList.toggle("apple", !!t?.apple || getAppleLook());
+  document.documentElement.classList.toggle("mac", id === "mac" || id === "mac-light");
   root.colorScheme = light ? "light" : "dark";
   if (!t || id === "default") return;
   const v = id === "custom" ? vars(getHue(), getHue() + 30) : vars(t.h!, t.h2!, t.sat, t.bgSat, t.dark, t.light);
@@ -111,6 +114,8 @@ export function setTheme(id: string, hue?: number) {
 }
 
 export function initTheme() {
+  // один раз переводим на новый стиль; потом можно выбрать любую тему в настройках
+  if (!rd("prism.mac28")) { wr(KEY, "mac"); wr(APPLE_KEY, "1"); wr("prism.mac28", "1"); }
   applyTheme();
   window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", () => { if (getThemeId() === "auto") applyTheme(); });
   window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY || e.key === FONT_KEY) applyTheme(); });
