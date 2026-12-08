@@ -8,7 +8,6 @@ use std::time::Duration;
 use tokio::sync::Notify;
 
 /// Сколько Ollama держит модель в видеопамяти после ответа (по умолчанию — всего 5 минут).
-const KEEP_ALIVE: &str = "30m";
 
 /// Скорость последнего ответа (из финального пакета Ollama) — для журнала prism.log.
 static LAST_STATS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
@@ -217,7 +216,7 @@ pub async fn preload(host: &str, model: &str, num_ctx: u32) {
         "model": model,
         "messages": [],
         "stream": false,
-        "keep_alive": KEEP_ALIVE,
+        "keep_alive": crate::perf::keep_alive(),
         "options": { "num_ctx": num_ctx }
     });
     let _ = tokio::time::timeout(
@@ -258,7 +257,7 @@ async fn chat_inner<F: FnMut(&str)>(
         "model": model,
         "messages": messages,
         "stream": true,
-        "keep_alive": KEEP_ALIVE,
+        "keep_alive": crate::perf::keep_alive(),
         "options": { "num_ctx": num_ctx, "num_predict": max_tokens, "temperature": 0.3, "top_p": 0.8, "top_k": 30, "repeat_penalty": 1.1 }
     });
     // Модели с «размышлениями» (qwen3, deepseek-r1) иначе долго думают перед ответом.

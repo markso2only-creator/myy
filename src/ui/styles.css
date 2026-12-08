@@ -1,3 +1,4 @@
+:root { --fs-n15: 15px; }
 /* v25-этап: единая типографическая шкала */
 :root { --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-base: 14px; --fs-lg: 16px; --fs-xl: 21px; }
 
@@ -982,9 +983,9 @@ html.mac .app { --muted:var(--fgm); --line:var(--hair); background:var(--bg0); b
 html.mac .side { width:212px; padding:14px 10px 12px; background:var(--bg1); }
 html.mac .side-top { display:flex; align-items:center; gap:10px; padding:2px 8px 16px; text-align:left; }
 html.mac .logo { width:28px; height:28px; filter:none; }
-html.mac .brand { font-size:15px; color:var(--fgh); background:none; -webkit-text-fill-color:currentColor; }
+html.mac .brand { font-size: var(--fs-n15); color:var(--fgh); background:none; -webkit-text-fill-color:currentColor; }
 html.mac .brand-sub, html.mac .ver { display:none; }
-html.mac .nav button { gap:10px; padding:5px 8px; border-radius:7px; font-size:13px; font-weight:400; color:var(--fgh); }
+html.mac .nav button { gap:10px; padding:5px 8px; border-radius:7px; font-size: var(--fs-md); font-weight:400; color:var(--fgh); }
 html.mac .nav button svg { box-sizing:border-box; width:22px; height:22px; padding:4px; border-radius:6px; color:#fff; background:#8e8e93; }
 html.mac .nav button:nth-child(1) svg { background:#30b350; }
 html.mac .nav button:nth-child(2) svg, html.mac .nav button:nth-child(7) svg { background:#ff9500; }
@@ -996,20 +997,20 @@ html.mac .mcard { box-shadow:none; border-radius:10px; }
 html.mac .list { background:var(--bg0); }
 html.mac .search { border-radius:8px; padding-top:0; padding-bottom:0; min-height:32px; }
 html.mac .search input { background:none; border:0; box-shadow:none; }
-html.mac .newchat { height:32px; border-radius:8px; background:#0a84ff; box-shadow:none; font-size:13px; }
+html.mac .newchat { height:32px; border-radius:8px; background:#0a84ff; box-shadow:none; font-size: var(--fs-md); }
 html.mac .ci { border-radius:8px; }
 html.mac .ci.active { background:rgba(var(--ov),.1); box-shadow:none; }
 html.mac .ci-ico { display:none; }
 html.mac .topbar { height:56px; align-items:center; padding:0 8px 0 20px; gap:8px; border-bottom:1px solid var(--hair); }
 html.mac .titleblock { min-width:0; white-space:nowrap; overflow:hidden; }
-html.mac .titleblock h1 { margin:0; font-size:15px; }
-html.mac .substatus { font-size:11px; }
+html.mac .titleblock h1 { margin:0; font-size: var(--fs-n15); }
+html.mac .substatus { font-size: var(--fs-xs); }
 html.mac .tb-tools { padding:0; white-space:nowrap; }
 html.mac .tb-tools .badge { display:none; }
-html.mac .app .txt-btn, html.mac .model-quick { border-radius:7px; padding:5px 10px; font-size:12px; white-space:nowrap; }
+html.mac .app .txt-btn, html.mac .model-quick { border-radius:7px; padding:5px 10px; font-size: var(--fs-sm); white-space:nowrap; }
 html.mac .planet { display:none; }
 html.mac .hero h2 { font-size:30px; letter-spacing:-.02em; background:none; -webkit-text-fill-color:currentColor; color:var(--fgh); }
-html.mac .chip { background:var(--bg1); box-shadow:none; backdrop-filter:none; font-size:13px; padding:8px 14px; }
+html.mac .chip { background:var(--bg1); box-shadow:none; backdrop-filter:none; font-size: var(--fs-md); padding:8px 14px; }
 html.mac .chip:hover { transform:none; box-shadow:none; background:rgba(var(--ov),.1); }
 html.mac .app .msg { border:0; box-shadow:none; border-radius:18px; }
 html.mac .app .msg.user { background:#0a84ff; color:#fff; }
@@ -1017,7 +1018,7 @@ html.mac .app .msg.assistant { background:rgba(var(--ov),.08); }
 /* поле ввода сверху на всю ширину, кнопки под ним */
 html.mac .composer2 { flex-wrap:wrap; align-items:center; gap:4px; padding:8px 10px; border-radius:20px; background:var(--bg1); box-shadow:none; }
 html.mac .composer2:focus-within { border-color:#0a84ff; box-shadow:0 0 0 3px rgba(10,132,255,.3); }
-html.mac .composer2 textarea { order:-1; flex:1 0 100%; font-size:14px; padding:6px; border:0; background:none; box-shadow:none; outline:0; }
+html.mac .composer2 textarea { order:-1; flex:1 0 100%; font-size: var(--fs-base); padding:6px; border:0; background:none; box-shadow:none; outline:0; }
 html.mac .attach { width:32px; height:32px; background:none; color:var(--fgm); box-shadow:none; }
 html.mac .attach.on { background:rgba(10,132,255,.18); color:#0a84ff; }
 html.mac .attach:hover { background:rgba(var(--ov),.08); color:var(--fgh); }

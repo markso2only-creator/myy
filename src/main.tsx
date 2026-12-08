@@ -3,9 +3,11 @@ import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Sphere from "./ui/Sphere";
-import Chat from "./ui/Chat";
 import { initTheme } from "./ui/theme";
 import "./ui/styles.css";
+
+// Окну сферы код чата не нужен: он грузится только в полном окне.
+const Chat = React.lazy(() => import("./ui/Chat"));
 
 
 const report = (m: string) => invoke("log_line", { msg: m }).catch(() => {});
@@ -33,6 +35,6 @@ initTheme();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Boundary>{label === "full" ? <Chat /> : <Sphere />}</Boundary>
+    <Boundary><React.Suspense fallback={null}>{label === "full" ? <Chat /> : <Sphere />}</React.Suspense></Boundary>
   </React.StrictMode>
 );

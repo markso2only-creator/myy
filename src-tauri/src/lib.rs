@@ -8,6 +8,7 @@ mod models;
 mod net;
 mod pc;
 mod pc_core;
+mod perf;
 mod stats;
 mod storage;
 mod tray;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useVoice, stopSpeaking } from "./voice";
@@ -8,18 +8,19 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, UpdateInfo, AttachmentMeta, Conversation, Message, OllamaStatus, ProviderInfo, RouterInfo, WebMode, WEB_NEXT, WEB_LABEL, REMOTE_PREFIX, isRemote } from "./api";
 import Markdown from "./Markdown";
-import Settings from "./Settings";
-import Dashboard from "./Dashboard";
-import Models from "./Models";
-import PcPage from "./PcPage";
-import RouterPage from "./RouterPage";
-import MultiAI from "./MultiAI";
 import Setup from "./Setup";
-import AgentPage from "./AgentPage";
 import TaskStrip from "./TaskStrip";
 import * as Ic from "./icons";
 import { useImages, toImageIn } from "./vision";
 import { AttachImageButton, ImageTray, MsgImages, ShownImage, useVisionGate } from "./VisionUi";
+
+const Settings = lazy(() => import("./Settings"));
+const Dashboard = lazy(() => import("./Dashboard"));
+const Models = lazy(() => import("./Models"));
+const PcPage = lazy(() => import("./PcPage"));
+const RouterPage = lazy(() => import("./RouterPage"));
+const MultiAI = lazy(() => import("./MultiAI"));
+const AgentPage = lazy(() => import("./AgentPage"));
 
 interface UiMsg { key: string; role: "user" | "assistant" | "error"; content: string; toSettings?: boolean; imgs?: ShownImage[] }
 type View = "chat" | "agent" | "history" | "stats" | "pc" | "models" | "router" | "multi" | "settings" | "info";
@@ -497,13 +498,13 @@ export default function Chat() {
         </header>
 
         <div className="content">
-          {view === "stats" && <Dashboard />}
-          {view === "models" && <Models />}
-          {view === "pc" && <PcPage />}
-          {view === "router" && <RouterPage />}
-          {view === "multi" && <MultiAI />}
-          {view === "agent" && <AgentPage />}
-          {view === "settings" && <Settings onBack={() => setView("chat")} onSaved={onSettingsSaved} />}
+          {view === "stats" && <Suspense fallback={null}><Dashboard /></Suspense>}
+          {view === "models" && <Suspense fallback={null}><Models /></Suspense>}
+          {view === "pc" && <Suspense fallback={null}><PcPage /></Suspense>}
+          {view === "router" && <Suspense fallback={null}><RouterPage /></Suspense>}
+          {view === "multi" && <Suspense fallback={null}><MultiAI /></Suspense>}
+          {view === "agent" && <Suspense fallback={null}><AgentPage /></Suspense>}
+          {view === "settings" && <Suspense fallback={null}><Settings onBack={() => setView("chat")} onSaved={onSettingsSaved} /></Suspense>}
 
           {view === "info" && (
             <div className="info">

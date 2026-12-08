@@ -1,4 +1,4 @@
-# PRISM Desktop — статус (v27.0.0)
+# PRISM Desktop — статус (v28.0.0)
 
 ## Дорожная карта v24–v27 (этапы не равны номеру версии приложения)
 - v24 сфера: код есть; на Windows не проверено.
@@ -72,3 +72,8 @@
 
 ## Проверки
 См. NEXT_STAGE.md.
+
+## Аудит и v28 (PARTIAL)
+- Проверено: `npm install`, `tsc --noEmit`, `vite build`, `npm test` — результаты в отчёте сеанса. Rust не компилировался.
+- Проблемы: нет `package-lock.json` (сборки невоспроизводимы); Apple Planet и Liquid Glass не проверены на Windows.
+- Второй сеанс: на Linux (Rust 1.97) `cargo test` — 64/64; код под `cfg(windows)` не компилировался. Бандл разделён, lock-файл добавлен.

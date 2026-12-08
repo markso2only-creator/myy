@@ -408,6 +408,7 @@ pub async fn send_message(
 /// Прогрев выбранной модели (вызывается при старте и после смены модели).
 #[tauri::command]
 pub async fn warmup_model(app: AppHandle) -> Result<(), String> {
+    let id = crate::perf::next_warmup();
     let cfg = {
         let h = app.state::<History>();
         config::load(&h)
@@ -419,13 +420,16 @@ pub async fn warmup_model(app: AppHandle) -> Result<(), String> {
     // иначе первый ответ платит за холодную загрузку модели (десятки секунд).
     let mut up = false;
     for _ in 0..30 {
+        if !crate::perf::is_latest_warmup(id) {
+            return Ok(()); // модель уже сменили
+        }
         if ollama::version(&cfg.host).await.is_some() {
             up = true;
             break;
         }
         tokio::time::sleep(std::time::Duration::from_secs(3)).await;
     }
-    if !up {
+    if !up || !crate::perf::is_latest_warmup(id) {
         return Ok(());
     }
     ollama::preload(&cfg.host, &cfg.model, NUM_CTX).await;

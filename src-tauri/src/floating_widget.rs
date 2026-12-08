@@ -286,6 +286,7 @@ fn finish_press(app: &AppHandle, start: Option<PhysicalPosition<i32>>) {
 /// перетаскивание, а по отпусканию кнопки решает: клик это или перемещение.
 #[tauri::command]
 pub async fn sphere_press(app: AppHandle) {
+    let Some(guard) = crate::perf::PressGuard::acquire() else { return };
     let Some(s) = app.get_webview_window("sphere") else { return };
     let start = s.outer_position().ok();
     if !left_down() {
@@ -300,6 +301,7 @@ pub async fn sphere_press(app: AppHandle) {
             std::thread::sleep(Duration::from_millis(15));
         }
         finish_press(&app, start);
+        drop(guard);
     });
 }
 

@@ -128,7 +128,7 @@ pub fn start_ollama() -> Result<(), String> {
             .arg("serve")
             .env("OLLAMA_FLASH_ATTENTION", "1") // быстрее и экономнее по видеопамяти
             .env("OLLAMA_KV_CACHE_TYPE", "q8_0") // КВ-кэш вдвое меньше
-            .env("OLLAMA_KEEP_ALIVE", "30m")
+            .env("OLLAMA_KEEP_ALIVE", crate::perf::keep_alive())
             .creation_flags(0x0800_0008) // CREATE_NO_WINDOW | DETACHED_PROCESS
             .spawn()
             .map_err(|e| e.to_string())?;
