@@ -37,9 +37,7 @@ pub fn valid_whisper_name(n: &str) -> bool {
 }
 
 fn models_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let d = app.path().app_data_dir().map_err(|e| e.to_string())?.join("models");
-    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    Ok(d)
+    crate::models::shared_models_dir(app)
 }
 
 fn tmp_dir(app: &AppHandle) -> Result<PathBuf, String> {

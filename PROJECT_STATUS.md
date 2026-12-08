@@ -1,9 +1,4 @@
-# PRISM Desktop — статус (v32.1.0)
-
-## v32.1 — 3D-планета и чат в сфере (не проверено на Windows)
-- Проверено в этой среде: шейдер планеты скомпилирован и отрисован в headless Chromium (кадры просмотрены); панель чата в сфере проверена в браузере с имитацией Tauri (раскрытие, отправка, ответ); `tsc --noEmit`, `vite build`, `npm test` (36 тестов) — без ошибок.
-- Не проверено: Rust (`cargo check` не собирается на Linux без GTK/WebKit; правки в `floating_widget.rs` — две небольшие), реальное изменение размера прозрачного окна сферы на Windows, фокус ввода в окне без рамки, прозрачность углов, производительность WebGL на слабых ПК.
-
+# PRISM Desktop — статус (v33.0.0)
 
 ## Дорожная карта v24–v27 (этапы не равны номеру версии приложения)
 - v24 сфера: код есть; на Windows не проверено.
@@ -82,3 +77,12 @@
 - Проверено: `npm install`, `tsc --noEmit`, `vite build`, `npm test` — результаты в отчёте сеанса. Rust не компилировался.
 - Проблемы: нет `package-lock.json` (сборки невоспроизводимы); Apple Planet и Liquid Glass не проверены на Windows.
 - Второй сеанс: на Linux (Rust 1.97) `cargo test` — 64/64; код под `cfg(windows)` не компилировался. Бандл разделён, lock-файл добавлен.
+
+
+## v33.0.0 — Model storage location
+- [x] Configurable storage directory for PRISM-managed GGUF and Whisper files.
+- [x] Folder picker and open-folder action on Windows.
+- [x] Existing top-level model files are migrated without overwriting destination files.
+- [x] PRISM-launched Ollama receives OLLAMA_MODELS for the selected folder.
+- [ ] Runtime verification on Windows is still required.
+- [ ] Existing Ollama model blobs are not automatically migrated; Ollama must be closed and its existing data migration handled separately.

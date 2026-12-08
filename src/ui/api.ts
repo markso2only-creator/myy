@@ -59,6 +59,7 @@ export const REMOTE_PREFIX = "remote::";
 export const isRemote = (m: string) => m.startsWith(REMOTE_PREFIX);
 
 export interface DiskInfo { mount: string; free: number; total: number }
+export interface ModelStorageInfo { path: string; free: number | null; total: number | null; ollama_path: string; is_custom: boolean }
 export interface SystemInfo { ram_total: number; cpu: string; cores: number; disks: DiskInfo[]; models_dir: string; models_dir_free: number | null }
 export interface GgufFile { name: string; size: number; sha256: string | null }
 export interface LlamaCfg { exe: string; port: number; args: string; running: boolean; model: string }
@@ -95,6 +96,10 @@ export interface WhisperModelFile { name: string; size: number }
 export interface VoiceCfg { whisper_exe: string; whisper_model: string; models: WhisperModelFile[] }
 
 export const api = {
+  modelStorageGet: () => invoke<ModelStorageInfo>("model_storage_get"),
+  modelStorageSet: (path: string) => invoke<ModelStorageInfo>("model_storage_set", { path }),
+  modelStoragePick: () => invoke<string>("model_storage_pick"),
+  modelStorageOpen: () => invoke<void>("model_storage_open"),
   agentStart: (goal: string) => invoke<void>("agent_start", { goal }),
   agentConfirm: (id: string, approve: boolean) => invoke<void>("agent_confirm", { id, approve }),
   agentStop: () => invoke<void>("agent_stop"),

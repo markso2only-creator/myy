@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, AiSettings, OllamaStatus, WebMode, isRemote } from "./api";
+import { api, AiSettings, OllamaStatus, WebMode, isRemote, ModelStorageInfo } from "./api";
 import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite, getFontAnton, setFontAnton, getAppleLook, setAppleLook } from "./theme";
 import SettingsBackup from "./SettingsBackup";
 import ThemeGenerator from "./ThemeGenerator";
@@ -44,6 +44,9 @@ export default function Settings({ onBack, onSaved }: Props) {
   const [auto, setAuto] = useState(false);
   const [sphereOn, setSphereOn] = useState(true);
   const [web, setWeb] = useState<WebMode>("auto");
+  const [storage, setStorage] = useState<ModelStorageInfo | null>(null);
+  const [storagePath, setStoragePath] = useState("");
+  const [storageBusy, setStorageBusy] = useState(false);
   const sRef = useRef<AiSettings | null>(null);
   sRef.current = s;
 
@@ -57,6 +60,7 @@ export default function Settings({ onBack, onSaved }: Props) {
 
   useEffect(() => {
     api.settings().then(setS).catch((e) => setMsg({ ok: false, text: String(e) }));
+    api.modelStorageGet().then((v) => { setStorage(v); setStoragePath(v.path); }).catch((e) => setMsg({ ok: false, text: String(e) }));
     api.autostart().then(setAuto).catch(() => {});
     api.sphereVisible().then(setSphereOn).catch(() => {});
     api.webMode().then(setWeb).catch(() => {});
@@ -128,6 +132,21 @@ export default function Settings({ onBack, onSaved }: Props) {
     }
   };
 
+  const chooseStorage = async () => {
+    try { const p = await api.modelStoragePick(); setStoragePath(p); }
+    catch (e) { if (!String(e).toLowerCase().includes("отмен")) setMsg({ ok: false, text: String(e) }); }
+  };
+
+  const saveStorage = async () => {
+    setStorageBusy(true);
+    try {
+      const next = await api.modelStorageSet(storagePath);
+      setStorage(next); setStoragePath(next.path);
+      setMsg({ ok: true, text: "Папка хранения изменена. GGUF и Whisper используют её сразу. Для Ollama закройте её в системном трее и запустите через PRISM." });
+    } catch (e) { setMsg({ ok: false, text: String(e) }); }
+    finally { setStorageBusy(false); }
+  };
+
   const toggleSphere = async (on: boolean) => {
     setSphereOn(on);
     try {
@@ -189,6 +208,7 @@ export default function Settings({ onBack, onSaved }: Props) {
 
       {running && (
         <>
+          <div className="row"><button type="button" className="txt-btn" onClick={refresh}>Обновить статус Ollama</button></div>
           <label>Модель
             {st!.models.length > 0 ? (
               <select value={s.model} onChange={(e) => saveAll({ ...s, model: e.target.value }, "Модель выбрана")}>
@@ -226,6 +246,21 @@ export default function Settings({ onBack, onSaved }: Props) {
           )}
         </>
       )}
+
+      <section className="settings-block model-storage">
+        <label>Хранилище моделей</label>
+        <p className="hint">Выберите диск для локальных моделей. Загрузки GGUF и Whisper, а также новые загрузки Ollama (если она запущена через PRISM) будут использовать эту папку.</p>
+        <div className="storage-path-row">
+          <input value={storagePath} onChange={(e) => setStoragePath(e.target.value)} placeholder="D:\\PRISM\\Models" aria-label="Папка хранения моделей" />
+          <button type="button" className="txt-btn" onClick={() => void chooseStorage()} disabled={storageBusy}>Обзор…</button>
+        </div>
+        <div className="row">
+          <button type="button" className="send" onClick={() => void saveStorage()} disabled={storageBusy || !storagePath.trim()}> {storageBusy ? "Применяю…" : "Применить папку"} </button>
+          <button type="button" className="txt-btn" onClick={() => api.modelStorageOpen().catch((e) => setMsg({ ok: false, text: String(e) }))}>Открыть папку</button>
+        </div>
+        {storage && <p className="hint">Свободно: {storage.free !== null ? fmtSize(storage.free) : "неизвестно"}{storage.total !== null ? ` из ${fmtSize(storage.total)}` : ""}. Папка Ollama: {storage.ollama_path}</p>}
+        <p className="hint">Важно: если Ollama уже работает в фоне, она продолжит использовать прежнее хранилище. Полностью закройте её через значок в трее и запускайте кнопкой PRISM, чтобы применить новый путь. Существующие файлы GGUF/Whisper переносятся при смене папки; уже скачанные данные Ollama автоматически не перемещаются.</p>
+      </section>
 
       <WidgetSettings />
 

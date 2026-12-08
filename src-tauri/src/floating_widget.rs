@@ -7,8 +7,6 @@ use crate::storage::Storage;
 
 /// Отступ сферы от края рабочей области (логические px).
 const MARGIN: f64 = 8.0;
-/// Логический размер окна-сферы в свёрнутом виде (см. tauri.conf.json и sphereLayout.ts).
-const SPHERE_BASE: f64 = 120.0;
 const STATES: [&str; 5] = ["idle", "listening", "thinking", "speaking", "error"];
 
 static STATE_GEN: AtomicU64 = AtomicU64::new(0);
@@ -190,13 +188,10 @@ pub fn set_sphere_state(app: AppHandle, state: String) -> Result<(), String> {
 pub fn sphere_drag_finished(app: AppHandle) {
     fit_sphere(&app);
     if let Some(s) = app.get_webview_window("sphere") {
-        // Сохраняем положение самой сферы (правый нижний угол окна), а не развёрнутого окна компактного чата.
-        if let (Ok(p), Ok(sz), Ok(sf)) = (s.outer_position(), s.outer_size(), s.scale_factor()) {
-            let base = (SPHERE_BASE * sf).round() as i32;
-            let (x, y) = (p.x + sz.width as i32 - base, p.y + sz.height as i32 - base);
+        if let Ok(p) = s.outer_position() {
             app.state::<Storage>().update(|st| {
-                st.sphere_x = Some(x);
-                st.sphere_y = Some(y);
+                st.sphere_x = Some(p.x);
+                st.sphere_y = Some(p.y);
             });
         }
     }
@@ -282,8 +277,8 @@ fn finish_press(app: &AppHandle, start: Option<PhysicalPosition<i32>>) {
     if moved {
         sphere_drag_finished(app.clone());
     } else {
-        // Клик раскрывает компактный чат прямо в сфере (Sphere.tsx); полное окно открывается кнопкой в нём.
         let _ = app.emit("sphere-click", ());
+        let _ = open_full_blocking(app, "chat");
     }
 }
 
