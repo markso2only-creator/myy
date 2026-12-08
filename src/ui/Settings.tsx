@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, AiSettings, OllamaStatus, WebMode, isRemote } from "./api";
 import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite, getFontAnton, setFontAnton, getAppleLook, setAppleLook } from "./theme";
+import SettingsBackup from "./SettingsBackup";
 import Memory from "./Memory";
 import Providers from "./Providers";
 import { VoiceSettingsPanel } from "./VoiceUi";
@@ -223,6 +224,8 @@ export default function Settings({ onBack, onSaved }: Props) {
           )}
         </>
       )}
+
+      <SettingsBackup onChanged={() => { setThemeId(getThemeId()); setHue(getHue()); setScaleS(getScale()); }} />
 
       <div className="settings-block">
         <label>Тема оформления</label>

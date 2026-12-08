@@ -1,7 +1,7 @@
 // Темы оформления. Переменные ставятся на <html>; без темы («default») действуют цвета из styles.css.
 // Тема хранится в localStorage: окна сферы, панели и чата делят один origin, поэтому
 // событие "storage" мгновенно переключает тему во всех открытых окнах.
-export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; light?: boolean; apple?: boolean; swatch: string }
+export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; light?: boolean; apple?: boolean; mono?: boolean; swatch: string }
 
 export const THEMES: Theme[] = [
   { id: "mac", name: "macOS · тёмная", h: 211, h2: 211, apple: true, swatch: "linear-gradient(135deg,#1c1c1e 50%,#0a84ff 50%)" },
@@ -13,6 +13,7 @@ export const THEMES: Theme[] = [
   { id: "violet", name: "Фиолет", h: 262, h2: 288, swatch: "linear-gradient(135deg,hsl(262,85%,58%),hsl(288,90%,70%))" },
   { id: "ocean", name: "Океан", h: 195, h2: 175, swatch: "linear-gradient(135deg,hsl(195,85%,50%),hsl(175,90%,65%))" },
   { id: "emerald", name: "Изумруд", h: 155, h2: 130, swatch: "linear-gradient(135deg,hsl(155,85%,42%),hsl(130,90%,62%))" },
+  { id: "green", name: "Зелёная (полностью)", h: 140, h2: 115, sat: 70, bgSat: 38, mono: true, swatch: "linear-gradient(135deg,#07170d 45%,#2fbf62)" },
   { id: "sunset", name: "Закат", h: 18, h2: 340, swatch: "linear-gradient(135deg,hsl(18,90%,55%),hsl(340,90%,68%))" },
   { id: "rose", name: "Роза", h: 335, h2: 315, swatch: "linear-gradient(135deg,hsl(335,85%,56%),hsl(315,90%,72%))" },
   { id: "amber", name: "Янтарь", h: 38, h2: 22, swatch: "linear-gradient(135deg,hsl(38,92%,52%),hsl(22,92%,64%))" },
@@ -75,12 +76,25 @@ function vars(h: number, h2: number, sat = 90, bgSat = 45, dark = 1, light = fal
   };
 }
 
+/** Переменные темы. У «mono» в цвет темы окрашены также текст, поверхности и поля. */
+export function themeVars(t: Theme): Record<string, string> {
+  const v = vars(t.h!, t.h2!, t.sat, t.bgSat, t.dark, t.light);
+  if (!t.mono) return v;
+  const h = t.h!;
+  return {
+    ...v,
+    "--fg": tri(hsl(h, 40, 90)), "--fgh": hex(hsl(h, 50, 95)), "--fgm": hex(hsl(h, 25, 68)),
+    "--ov": tri(hsl(h, 60, 80)), "--sh": tri(hsl(h, 60, 4)), "--inp": `rgba(${tri(hsl(h, 40, 14))},.75)`,
+    "--okt": hex(hsl(h, 65, 70)), "--optbg": hex(hsl(h, 40, 10)),
+  };
+}
+
 const ALL = ["--ac", "--acl", "--g1", "--g2", "--hi", "--bgA", "--bgB", "--bg0", "--bg1", "--fg", "--fgh", "--fgm", "--ov", "--sh", "--inp", "--errt", "--okt", "--optbg"];
 
 // Для новых установок (тема ещё не выбрана) по умолчанию действует Apple Planet.
 export const DEFAULT_THEME = "mac";
 export const getThemeId = () => { try { return localStorage.getItem(KEY) || DEFAULT_THEME; } catch { return DEFAULT_THEME; } };
-export const getHue = () => { try { return Number(localStorage.getItem(HUE_KEY) ?? 210) || 210; } catch { return 210; } };
+export const getHue = () => { try { const n = Number(localStorage.getItem(HUE_KEY) ?? 210); return Number.isFinite(n) ? n : 210; } catch { return 210; } };
 
 export function applyTheme() {
   document.documentElement.classList.toggle("lite", getLite());
@@ -98,7 +112,7 @@ export function applyTheme() {
   document.documentElement.classList.toggle("mac", id === "mac" || id === "mac-light");
   root.colorScheme = light ? "light" : "dark";
   if (!t || id === "default") return;
-  const v = id === "custom" ? vars(getHue(), getHue() + 30) : vars(t.h!, t.h2!, t.sat, t.bgSat, t.dark, t.light);
+  const v = id === "custom" ? vars(getHue(), getHue() + 30) : themeVars(t);
   Object.entries(v).forEach(([k, val]) => root.setProperty(k, val));
 }
 
@@ -107,10 +121,16 @@ export function setTheme(id: string, hue?: number) {
     localStorage.setItem(KEY, id);
     if (hue !== undefined) localStorage.setItem(HUE_KEY, String(Math.round(hue)));
   } catch { /* хранилище недоступно — тема действует до закрытия окна */ }
+  applyAnimated();
+}
+
+let animTimer: ReturnType<typeof setTimeout> | undefined;
+function applyAnimated() {
   const r = document.documentElement.classList;
   r.add("theme-anim");
   applyTheme();
-  setTimeout(() => r.remove("theme-anim"), 600);
+  clearTimeout(animTimer);
+  animTimer = setTimeout(() => r.remove("theme-anim"), 600);
 }
 
 export function initTheme() {
@@ -118,5 +138,5 @@ export function initTheme() {
   if (!rd("prism.mac28")) { wr(KEY, "mac"); wr(APPLE_KEY, "1"); wr("prism.mac28", "1"); }
   applyTheme();
   window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", () => { if (getThemeId() === "auto") applyTheme(); });
-  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY || e.key === FONT_KEY) applyTheme(); });
+  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY || e.key === FONT_KEY || e.key === APPLE_KEY) applyAnimated(); });
 }
