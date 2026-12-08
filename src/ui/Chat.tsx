@@ -108,6 +108,8 @@ export default function Chat() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [appVer, setAppVer] = useState("");
   useEffect(() => { getVersion().then(setAppVer).catch(() => {}); }, []);
+  const [build, setBuild] = useState<{ buildId: string; commit: string; exe: string } | null>(null);
+  useEffect(() => { invoke<{ buildId: string; commit: string; exe: string }>("build_info").then(setBuild).catch(() => {}); }, []);
   const pics = useImages();
   const gate = useVisionGate();
   const voice = useVoice((text, auto) => { if (auto) void send(text); else { setInput((cur) => (cur ? `${cur} ${text}` : text)); inputRef.current?.focus(); } });
@@ -509,6 +511,9 @@ export default function Chat() {
               <p>ИИ-ассистент для Windows. Локальные модели (Ollama, llama.cpp) работают на вашем компьютере без интернета. Облачные провайдеры необязательны: подключаются по вашим ключам и по умолчанию отключены (страница «Роутер»).</p>
               <ul>
                 <li><b>Версия PRISM:</b> {appVer || "…"}</li>
+                <li><b>Сборка:</b> {build?.buildId ?? "…"}{build && build.buildId !== __BUILD_INFO__.buildId ? ` — интерфейс из другой сборки: ${__BUILD_INFO__.buildId}` : ""}</li>
+                <li><b>Коммит:</b> {build?.commit ?? "…"}</li>
+                <li><b>Программа:</b> {build?.exe ?? "…"}</li>
                 <li><b>Ollama:</b> {oll ? (oll.state === "running" ? `работает${oll.version ? `, версия ${oll.version}` : ""}` : oll.state === "not_running" ? "установлен, не запущен" : "не установлен") : "проверка…"}</li>
                 <li><b>Модель:</b> {model || "не выбрана"}</li>
                 <li><b>Данные:</b> история и настройки хранятся только на этом компьютере (SQLite).</li>

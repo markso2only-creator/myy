@@ -1,5 +1,6 @@
 mod ai;
 mod autostart;
+mod build_info;
 mod desktop;
 mod desktop_core;
 mod floating_widget;
@@ -51,6 +52,13 @@ fn kill_other_instances() {
 }
 
 pub fn run() {
+    let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    // `--build-info <файл>`: записать сведения о сборке и выйти (проверка установщика в CI).
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() == Some("--build-info") {
+        let ok = args.next().is_some_and(|p| build_info::write_report(&context, &p));
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     stats::init();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -165,6 +173,7 @@ pub fn run() {
             voice::voice_recognizers,
             voice::voice_transcribe,
             log_line,
+            build_info::build_info,
         ])
         .setup(|app| {
             #[cfg(all(windows, not(debug_assertions)))]
@@ -180,7 +189,7 @@ pub fn run() {
             app.manage(ai::planner::Planner::default());
             app.manage(ai::config::Pulls::default());
             app.manage(floating_widget::FullView::default());
-            storage::log(handle, "start PRISM v22");
+            storage::log(handle, &format!("start PRISM {}", build_info::id()));
             ai::router::sync_offline(&handle.state::<storage::history::History>());
 
             voice::cleanup_tmp(handle);
@@ -202,7 +211,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(floating_widget::on_window_event)
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building PRISM Desktop")
         .run(|app, event| {
             // llama-server не должен остаться работать после выхода из PRISM

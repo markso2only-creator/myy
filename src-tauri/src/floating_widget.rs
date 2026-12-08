@@ -272,6 +272,8 @@ fn finish_press(app: &AppHandle, start: Option<PhysicalPosition<i32>>) {
         _ => false,
     };
     crate::storage::log(app, &format!("press finished: moved={moved}"));
+    // Интерфейс сферы снимает эффект «захвата» (при системном перетаскивании pointerup в окно не приходит).
+    let _ = app.emit("sphere-release", moved);
     if moved {
         sphere_drag_finished(app.clone());
     } else {

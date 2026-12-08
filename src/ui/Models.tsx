@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, GgufFile, LlamaCfg, OllamaStatus, ProviderInfo, SystemInfo, REMOTE_PREFIX, isRemote } from "./api";
-import { MODELS, ModelInfo, Category, CATEGORY_LABEL, RU_LABEL, PURPOSE_LABEL, Purpose, checkCompat, ramNeeded, recommend, findModel, Hw } from "./catalog";
+import { MODELS, ModelInfo, Category, CATEGORY_LABEL, RU_LABEL, PURPOSE_LABEL, Purpose, checkCompat, compareModels, licenseKind, ramNeeded, recommend, findModel, Hw } from "./catalog";
 
 const GB = 1e9;
 const fmtSize = (b: number) => (b >= GB ? `${(b / GB).toFixed(1)} ГБ` : `${Math.round(b / 1e6)} МБ`);
@@ -39,6 +39,8 @@ export default function Models() {
   const [ruF, setRuF] = useState("all");
   const [engF, setEngF] = useState("all");
   const [sortBy, setSortBy] = useState("purpose");
+  const [licF, setLicF] = useState("all");
+  const [cmp, setCmp] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [vram, setVram] = useState<string>(() => { try { return localStorage.getItem("prism.vram") || ""; } catch { return ""; } });
   const [purpose, setPurpose] = useState<Purpose>("chat");
@@ -139,6 +141,7 @@ export default function Models() {
     if (q && !`${r.name} ${r.id} ${r.note} ${x?.developer ?? ""} ${x?.family ?? ""}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (cat !== "all" && x?.category !== cat) return false;
     if (ruF !== "all" && (!x || (ruF === "good" ? x.ru !== "good" : x.ru === "weak" || x.ru === "n/a"))) return false;
+    if (licF !== "all" && (!x || licenseKind(x.license) !== licF)) return false;
     if (engF !== "all" && (!x || !x.engines.includes(engF as "Ollama" | "llama.cpp"))) return false;
     switch (filter) {
       case "installed": return r.installed && r.kind === "local";
@@ -225,6 +228,9 @@ export default function Models() {
           <select value={ruF} onChange={(e) => setRuF(e.target.value)} title="Русский язык">
             <option value="all">Русский: любой</option><option value="good">Русский: хороший</option><option value="ok">Русский: средний и выше</option>
           </select>
+          <select value={licF} onChange={(e) => setLicF(e.target.value)} title="Лицензия">
+            <option value="all">Любая лицензия</option><option value="free">Свободная (Apache/MIT)</option><option value="terms">Собственные условия</option><option value="research">Только исследования</option>
+          </select>
           <select value={engF} onChange={(e) => setEngF(e.target.value)} title="Движок">
             <option value="all">Любой движок</option><option value="Ollama">Ollama</option><option value="llama.cpp">llama.cpp</option>
           </select>
@@ -232,6 +238,16 @@ export default function Models() {
             <option value="purpose">Сортировка: по назначению</option><option value="size">По размеру ↑</option><option value="size_desc">По размеру ↓</option><option value="name">По названию</option>
           </select>
         </div>
+        {cmp.length > 0 && (
+          <div className="mm-compare">
+            <div className="row"><b>Сравнение ({cmp.length}/3)</b><button className="txt-btn" onClick={() => setCmp([])}>Очистить</button></div>
+            {cmp.length < 2 ? <p className="hint">Отметьте ещё хотя бы одну модель галочкой слева.</p> : (
+              <table className="mm-tbl"><tbody>
+                {compareModels(cmp, hw).map((r) => <tr key={r.label}><td>{r.label}</td>{r.values.map((v, i) => <td key={i}>{v}</td>)}</tr>)}
+              </tbody></table>
+            )}
+          </div>
+        )}
         <div className="mm-list">
           {shown.length === 0 && <p className="hint">Ничего не найдено.</p>}
           {shown.slice(0, 120).map((r) => {
@@ -239,6 +255,7 @@ export default function Models() {
             return (
             <div className="mm-row mm-col" key={r.id}>
               <div className="mm-line">
+                <label className="mm-cmp" title="Сравнить (до 3 моделей)"><input type="checkbox" disabled={!x || (!cmp.includes(r.id) && cmp.length >= 3)} checked={cmp.includes(r.id)} onChange={() => setCmp((c) => (c.includes(r.id) ? c.filter((i) => i !== r.id) : [...c, r.id]))} /></label>
                 <button className={`mm-star${fav.includes(r.id) ? " on" : ""}`} onClick={() => toggleFav(r.id)} title="В избранное">★</button>
                 <div className="mm-info" onClick={() => x && setOpenId(open ? null : r.id)} style={{ cursor: x ? "pointer" : "default" }}>
                   <b>{r.name}</b>

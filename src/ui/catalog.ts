@@ -129,6 +129,37 @@ export function checkCompat(mdl: ModelInfo, hw: Hw): Compat {
   return { verdict: "ok", text: `Подходит (нужно ≈${need} ГБ ОЗУ из ${hw.ramGb.toFixed(0)} ГБ).` };
 }
 
+// ── Каталог 2.0: лицензия и сравнение ────────────────────────────────────────
+export type LicenseKind = "free" | "terms" | "research";
+/** Грубая классификация лицензии по названию: free — Apache/MIT (свободное использование, в т.ч. коммерческое),
+ *  research — ограничение на коммерцию, terms — собственные условия разработчика (читайте перед коммерческим использованием). */
+export function licenseKind(license: string): LicenseKind {
+  if (/research/i.test(license)) return "research";
+  if (/^(apache|mit)\b/i.test(license.trim()) && !/model license/i.test(license)) return "free";
+  return "terms";
+}
+export const LICENSE_KIND_LABEL: Record<LicenseKind, string> = { free: "свободная (Apache/MIT)", terms: "собственные условия", research: "только исследования" };
+
+export interface CompareRow { label: string; values: string[] }
+/** Таблица сравнения 2–3 моделей по общим параметрам; совместимость считается для данного ПК. */
+export function compareModels(ids: string[], hw: Hw): CompareRow[] {
+  const ms = ids.map(findModel).filter((x): x is ModelInfo => !!x).slice(0, 3);
+  if (ms.length < 2) return [];
+  const V = { ok: "✓ подходит", tight: "⚠ впритык", no: "✗ не потянет" } as const;
+  return [
+    { label: "Модель", values: ms.map((x) => x.name) },
+    { label: "Разработчик", values: ms.map((x) => x.developer) },
+    { label: "Параметры", values: ms.map((x) => x.params) },
+    { label: "Размер загрузки", values: ms.map((x) => `≈${x.sizeGb} ГБ`) },
+    { label: "ОЗУ (оценка)", values: ms.map((x) => `≈${ramNeeded(x)} ГБ`) },
+    { label: "Русский язык", values: ms.map((x) => RU_LABEL[x.ru]) },
+    { label: "Возможности", values: ms.map((x) => x.caps.join(", ")) },
+    { label: "Движки", values: ms.map((x) => x.engines.join(", ")) },
+    { label: "Лицензия", values: ms.map((x) => `${x.license} — ${LICENSE_KIND_LABEL[licenseKind(x.license)]}`) },
+    { label: "Ваш ПК", values: ms.map((x) => V[checkCompat(x, hw).verdict]) },
+  ];
+}
+
 export type Purpose = "chat" | "code" | "vision" | "reasoning" | "fast";
 export const PURPOSE_LABEL: Record<Purpose, string> = { chat: "Чат и тексты", code: "Код", vision: "Изображения", reasoning: "Рассуждения", fast: "Максимальная скорость" };
 

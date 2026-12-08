@@ -1,9 +1,12 @@
 // Темы оформления. Переменные ставятся на <html>; без темы («default») действуют цвета из styles.css.
 // Тема хранится в localStorage: окна сферы, панели и чата делят один origin, поэтому
 // событие "storage" мгновенно переключает тему во всех открытых окнах.
-export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; light?: boolean; swatch: string }
+export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; light?: boolean; apple?: boolean; swatch: string }
 
 export const THEMES: Theme[] = [
+  // Apple Planet (v25): спокойная графитово-синяя палитра, системный шрифт, стеклянные панели, пружинные переходы
+  { id: "planet", name: "Apple Planet", h: 212, h2: 196, sat: 82, bgSat: 14, apple: true, swatch: "radial-gradient(circle at 35% 30%,#cfe6ff,#3d8bff 45%,#0b1530)" },
+  { id: "planet-light", name: "Apple Planet · светлая", h: 212, h2: 196, light: true, apple: true, swatch: "radial-gradient(circle at 35% 30%,#ffffff,#9cc7ff 50%,#4a8dff)" },
   { id: "default", name: "Ледяное стекло", swatch: "linear-gradient(135deg,#2f6bff,#8fd3ff)" },
   { id: "violet", name: "Фиолет", h: 262, h2: 288, swatch: "linear-gradient(135deg,hsl(262,85%,58%),hsl(288,90%,70%))" },
   { id: "ocean", name: "Океан", h: 195, h2: 175, swatch: "linear-gradient(135deg,hsl(195,85%,50%),hsl(175,90%,65%))" },
@@ -27,6 +30,7 @@ const HUE_KEY = "prism.theme.hue";
 const SCALE_KEY = "prism.scale";
 const LITE_KEY = "prism.lite";
 const FONT_KEY = "prism.font";
+const APPLE_KEY = "prism.applelook";
 const rd = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const wr = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 export const getScale = () => Math.min(130, Math.max(85, Number(rd(SCALE_KEY)) || 100));
@@ -34,6 +38,9 @@ export const getLite = () => rd(LITE_KEY) === "1";
 export const setScale = (v: number) => { wr(SCALE_KEY, String(v)); applyTheme(); };
 export const getFontAnton = () => rd(FONT_KEY) !== "system";
 export const setFontAnton = (on: boolean) => { wr(FONT_KEY, on ? "anton" : "system"); applyTheme(); };
+/** Оформление «как у Apple» для всех тем (по умолчанию включено); цвета темы остаются акцентом. */
+export const getAppleLook = () => rd(APPLE_KEY) !== "0";
+export const setAppleLook = (on: boolean) => { wr(APPLE_KEY, on ? "1" : "0"); applyTheme(); };
 export const setLite = (on: boolean) => { wr(LITE_KEY, on ? "1" : "0"); applyTheme(); };
 
 function hsl(h: number, s: number, l: number): [number, number, number] {
@@ -68,7 +75,9 @@ function vars(h: number, h2: number, sat = 90, bgSat = 45, dark = 1, light = fal
 
 const ALL = ["--ac", "--acl", "--g1", "--g2", "--hi", "--bgA", "--bgB", "--bg0", "--bg1", "--fg", "--fgh", "--fgm", "--ov", "--sh", "--inp", "--errt", "--okt", "--optbg"];
 
-export const getThemeId = () => { try { return localStorage.getItem(KEY) || "default"; } catch { return "default"; } };
+// Для новых установок (тема ещё не выбрана) по умолчанию действует Apple Planet.
+export const DEFAULT_THEME = "planet";
+export const getThemeId = () => { try { return localStorage.getItem(KEY) || DEFAULT_THEME; } catch { return DEFAULT_THEME; } };
 export const getHue = () => { try { return Number(localStorage.getItem(HUE_KEY) ?? 210) || 210; } catch { return 210; } };
 
 export function applyTheme() {
@@ -83,6 +92,7 @@ export function applyTheme() {
   const t = THEMES.find((x) => x.id === id);
   const light = !!t?.light;
   document.documentElement.classList.toggle("light", light);
+  document.documentElement.classList.toggle("apple", !!t?.apple || getAppleLook());
   root.colorScheme = light ? "light" : "dark";
   if (!t || id === "default") return;
   const v = id === "custom" ? vars(getHue(), getHue() + 30) : vars(t.h!, t.h2!, t.sat, t.bgSat, t.dark, t.light);

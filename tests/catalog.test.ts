@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MODELS, checkCompat, recommend, ramNeeded, findModel } from "../src/ui/catalog.ts";
+import { MODELS, checkCompat, recommend, ramNeeded, findModel, licenseKind, compareModels } from "../src/ui/catalog.ts";
 
 test("каталог содержит 40+ моделей с уникальными корректными тегами", () => {
   assert.ok(MODELS.length >= 40);
@@ -27,4 +27,22 @@ test("рекомендации учитывают ОЗУ и цель", () => {
   assert.ok(code.length > 0 && code.every((m) => m.category === "code"));
   const vis = recommend({ ramGb: 32, diskFreeGb: 100, vramGb: null }, "vision");
   assert.ok(vis.every((m) => m.caps.includes("vision")));
+});
+
+test("лицензии классифицируются; Qwen Research и Gemma — не «свободные»", () => {
+  assert.equal(licenseKind("Apache 2.0"), "free");
+  assert.equal(licenseKind("MIT"), "free");
+  assert.equal(licenseKind("Qwen Research License"), "research");
+  assert.equal(licenseKind("Gemma Terms of Use"), "terms");
+  assert.equal(licenseKind("Apache 2.0 (код) / MiniCPM Model License"), "terms");
+  for (const x of MODELS) assert.ok(["free", "terms", "research"].includes(licenseKind(x.license)));
+});
+
+test("сравнение: нужно 2–3 известные модели, строки одинаковой ширины", () => {
+  const hw = { ramGb: 16, diskFreeGb: 100, vramGb: null };
+  assert.deepEqual(compareModels(["qwen3:4b"], hw), []);
+  assert.deepEqual(compareModels(["qwen3:4b", "нет-такой"], hw), []);
+  const t = compareModels(["qwen3:4b", "qwen3:8b", "qwen3:14b", "qwen3:30b"], hw);
+  assert.ok(t.length >= 8);
+  for (const r of t) assert.equal(r.values.length, 3);
 });

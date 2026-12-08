@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, AiSettings, OllamaStatus, WebMode, isRemote } from "./api";
-import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite, getFontAnton, setFontAnton } from "./theme";
+import { THEMES, getThemeId, getHue, setTheme, getScale, setScale, getLite, setLite, getFontAnton, setFontAnton, getAppleLook, setAppleLook } from "./theme";
 import Memory from "./Memory";
 import Providers from "./Providers";
 import { VoiceSettingsPanel } from "./VoiceUi";
@@ -35,6 +35,7 @@ export default function Settings({ onBack, onSaved }: Props) {
   const [scale, setScaleS] = useState(getScale());
   const [lite, setLiteS] = useState(getLite());
   const [anton, setAnton] = useState(getFontAnton());
+  const [appleLook, setAppleLookS] = useState(getAppleLook());
   const [custom, setCustom] = useState("");
   const [pull, setPull] = useState<Pull | null>(null);
   const [auto, setAuto] = useState(false);
@@ -245,6 +246,10 @@ export default function Settings({ onBack, onSaved }: Props) {
         <label className="check">
           <input type="checkbox" checked={lite} onChange={(e) => { setLiteS(e.target.checked); setLite(e.target.checked); }} />
           Лёгкий режим: без анимаций и размытия (меньше нагрузка на слабый ПК)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={appleLook} onChange={(e) => { setAppleLookS(e.target.checked); setAppleLook(e.target.checked); }} />
+          Стиль Apple для всех тем: системный шрифт, стеклянные панели, переключатели и кнопки как в macOS/iOS (цвет темы остаётся акцентом)
         </label>
         <label className="check">
           <input type="checkbox" checked={anton} onChange={(e) => { setAnton(e.target.checked); setFontAnton(e.target.checked); }} />
