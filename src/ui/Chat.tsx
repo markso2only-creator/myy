@@ -10,6 +10,7 @@ import { api, UpdateInfo, AttachmentMeta, Conversation, Message, OllamaStatus, P
 import Markdown from "./Markdown";
 import Setup from "./Setup";
 import TaskStrip from "./TaskStrip";
+import Planet3D from "./Planet3D";
 import * as Ic from "./icons";
 import { useImages, toImageIn } from "./vision";
 import { AttachImageButton, ImageTray, MsgImages, ShownImage, useVisionGate } from "./VisionUi";
@@ -79,6 +80,7 @@ export default function Chat() {
   const [query, setQuery] = useState("");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [planetOk, setPlanetOk] = useState(true); // false — нет WebGL: показываем CSS-планету
   const [stream, setStream] = useState<string | null>(null); // null — нет генерации, "" — ждём первый фрагмент
   const [status, setStatus] = useState("");
   const [oll, setOll] = useState<OllamaStatus | null>(null);
@@ -116,6 +118,7 @@ export default function Chat() {
   const voice = useVoice((text, auto) => { if (auto) void send(text); else { setInput((cur) => (cur ? `${cur} ${text}` : text)); inputRef.current?.focus(); } });
   const cidRef = useRef<number | null>(null);
   const busyRef = useRef(false);
+  const extBusyRef = useRef(false);
 
   const ready = isRemote(model) || (oll?.state === "running" && oll.models.some((m) => m.name === model));
   const stateText = ready ? "Готова"
@@ -187,6 +190,19 @@ export default function Chat() {
     return () => { clearInterval(t); window.removeEventListener("prism-providers", onProv); void unRoute.then((f) => f()); };
   }, [refresh, open, checkStatus]);
 
+  // Компактный чат в сфере написал сообщение: обновляем список и, если открыт тот же диалог (или пустой экран), подтягиваем его.
+  useEffect(() => {
+    const un = listen<{ conversation_id: number }>("history-changed", (e) => {
+      void refresh();
+      if (busyRef.current) return;
+      const id = e.payload.conversation_id;
+      if (cidRef.current === id || cidRef.current === null) void open(id);
+    });
+    // Пока ответ генерируется в сфере, второй запрос из этого окна не отправляем (один AI Engine, без дублей).
+    const st = listen<string>("sphere-state", (e) => { extBusyRef.current = !busyRef.current && (e.payload === "thinking" || e.payload === "speaking"); });
+    return () => { un.then((f) => f()); st.then((f) => f()); };
+  }, [open, refresh]);
+
   // Планировщик закончил задачу: показываем результат в чате.
   useEffect(() => {
     const un = listen<{ conversation_id: number }>("task-done", (e) => {
@@ -249,7 +265,7 @@ export default function Chat() {
   const send = async (override?: unknown) => {
     const typed = (typeof override === "string" ? override : input).trim();
     const sending = pics.images;
-    if ((!typed && !sending.length) || busy) return;
+    if ((!typed && !sending.length) || busy || extBusyRef.current) return;
     // «/агент <задача>» — запуск Desktop Agent (отдельный экран с планом, подтверждениями и историей)
     const m = /^\/(?:агент|agent)\s+([\s\S]{3,})$/i.exec(typed);
     if (m && !sending.length) {
@@ -560,11 +576,15 @@ export default function Chat() {
               )}
               {showHero ? (
                 <div className="hero">
-                  <div className="planet" aria-hidden="true">
-                    <div className="ringwrap"><div className="ring back" /></div>
-                    <div className="sph" />
-                    <div className="ringwrap"><div className="ring front" /></div>
-                  </div>
+                  {planetOk ? (
+                    <Planet3D busy={busy} onFail={() => setPlanetOk(false)} />
+                  ) : (
+                    <div className="planet" aria-hidden="true">
+                      <div className="ringwrap"><div className="ring back" /></div>
+                      <div className="sph" />
+                      <div className="ringwrap"><div className="ring front" /></div>
+                    </div>
+                  )}
                   <h2>Чем займёмся?</h2>
                   <p>PRISM готов помочь</p>
                   <div className="chips">

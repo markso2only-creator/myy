@@ -2,11 +2,17 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "PRISM windows",
-  "windows": ["sphere", "full", "widget"],
+  "windows": [
+    "sphere",
+    "full",
+    "widget"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
     "core:window:allow-set-position",
+    "core:window:allow-set-focus",
+    "core:window:allow-set-size",
     "autostart:default",
     "opener:default"
   ]
