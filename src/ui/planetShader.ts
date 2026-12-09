@@ -10,7 +10,8 @@ void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
 export const FRAG = `
 precision highp float;
 uniform vec2  uRes;
-uniform float uTime;     // накопленное «время планеты» (скорость меняется без скачков)
+uniform float uTime;     // время внутренних атмосферных процессов
+uniform float uSpin;     // независимое медленное вращение всей планеты
 uniform vec3  uC1;       // основной цвет
 uniform vec3  uC2;       // второй цвет
 uniform vec3  uHi;       // светлый акцент
@@ -59,7 +60,7 @@ void main() {
   float px = 1.0 / (uR * uRes.y);                  // размер пикселя в единицах радиуса
 
   // ориентация планеты: наклон оси, крен кольца и лёгкий параллакс от курсора
-  mat3 O = rotZ(-0.30) * rotX(-0.32 + uTilt.y * 0.4 + uRot.y) * rotY(uTilt.x * 0.5);
+  mat3 O = rotY(uSpin) * rotZ(-0.30) * rotX(-0.32 + uTilt.y * 0.4 + uRot.y) * rotY(uTilt.x * 0.5);
   mat3 M = O;                                     // мир -> локальные (транспонирование ортогональной = обратная)
   // для ортогональной матрицы M^-1 = M^T; GLSL ES 1.00 без transpose(): умножение вектора слева даёт M^T * v
   vec3 ro = vec3(0.0, 0.0, 5.0) * M;
@@ -81,7 +82,7 @@ void main() {
     vec3 n = normalize(pl);
 
     // поверхность: вращение + газовые полосы + светлые завихрения
-    mat3 Rs = rotY(uTime * 0.07 + uRot.x);
+    mat3 Rs = rotY(uTime * 0.018 + uRot.x);
     vec3 q = Rs * n;
     float flow = uTime * (0.05 + 0.10 * uEnergy);
     float w = fbm(q * 2.2 + vec3(0.0, flow, 0.0));
@@ -101,7 +102,7 @@ void main() {
     vec3 nb = normalize(n - 0.030 * (T1 * (h1 - h0) + T2 * (h2 - h0)) / 0.02);
 
     // облака: отдельный слой, вращается быстрее поверхности; даёт тень на поверхность (параллакс высоты)
-    mat3 Rc = rotY(uTime * 0.115 + uRot.x * 1.1 + 1.3);
+    mat3 Rc = rotY(uTime * 0.030 + uRot.x * 1.1 + 1.3);
     vec3 cflow = vec3(0.0, flow * 0.6, 0.0);
     float cloud = smoothstep(0.54, 0.80, fbm((Rc * n) * 3.3 + cflow));
     float cshadow = smoothstep(0.54, 0.80, fbm((Rc * normalize(n - L * 0.07)) * 3.3 + cflow));

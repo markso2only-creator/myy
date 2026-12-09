@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useVoice, stopSpeaking } from "./voice";
@@ -72,16 +72,6 @@ function ConvItem({ c, active, onOpen, onDelete }: { c: Conversation; active: bo
   );
 }
 
-const MsgRow = memo(function MsgRow({ m, onSettings }: { m: UiMsg; onSettings: () => void }) {
-  return (
-    <div className={`msg ${m.role}`}>
-      {m.imgs && <MsgImages imgs={m.imgs} />}
-      {m.role === "assistant" ? <Markdown text={m.content} /> : <div className="plain">{m.content}</div>}
-      {m.toSettings && <div><button className="txt-btn" onClick={onSettings}>Открыть настройки</button></div>}
-    </div>
-  );
-});
-
 export default function Chat() {
   const [view, setView] = useState<View>("chat");
   const [cid, setCid] = useState<number | null>(null);
@@ -129,8 +119,6 @@ export default function Chat() {
   const cidRef = useRef<number | null>(null);
   const busyRef = useRef(false);
   const extBusyRef = useRef(false);
-  const chunkBuf = useRef(""); // фрагменты ответа копятся и выводятся не чаще одного раза за кадр
-  const chunkRaf = useRef(0);
 
   const ready = isRemote(model) || (oll?.state === "running" && oll.models.some((m) => m.name === model));
   const stateText = ready ? "Готова"
@@ -247,24 +235,16 @@ export default function Chat() {
     const st = listen<{ conversation_id: number; text: string }>("ai-status", (e) => {
       if (busyRef.current && e.payload.conversation_id === cidRef.current) setStatus(e.payload.text);
     });
-    const flush = () => {
-      chunkRaf.current = 0;
-      const d = chunkBuf.current;
-      chunkBuf.current = "";
-      if (d && busyRef.current) setStream((s) => (s ?? "") + d);
-    };
     const un = listen<{ conversation_id: number; delta: string }>("ai-chunk", (e) => {
       if (busyRef.current && e.payload.conversation_id === cidRef.current) {
         setStatus("");
-        chunkBuf.current += e.payload.delta;
-        if (!chunkRaf.current) chunkRaf.current = requestAnimationFrame(flush);
+        setStream((s) => (s ?? "") + e.payload.delta);
       }
     });
     const focus = getCurrentWindow().onFocusChanged(({ payload }) => {
       if (payload) inputRef.current?.focus();
     });
     return () => {
-      if (chunkRaf.current) cancelAnimationFrame(chunkRaf.current);
       un.then((f) => f());
       st.then((f) => f());
       focus.then((f) => f());
@@ -309,7 +289,6 @@ export default function Chat() {
     }
     stopSpeaking();
     busyRef.current = true;
-    chunkBuf.current = "";
     setBusy(true);
     setInput("");
     setStream("");
@@ -341,8 +320,6 @@ export default function Chat() {
       addError(e);
     } finally {
       busyRef.current = false;
-      if (chunkRaf.current) { cancelAnimationFrame(chunkRaf.current); chunkRaf.current = 0; }
-      chunkBuf.current = "";
       setStatus("");
       setStream(null);
       setBusy(false);
@@ -429,7 +406,6 @@ export default function Chat() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const openSettings = useCallback(() => setView("settings"), []);
   const wc = (action: string) => invoke("window_control", { action }).catch(() => {});
   const onSettingsSaved = useCallback(() => {
     void checkStatus();
@@ -601,7 +577,7 @@ export default function Chat() {
               {showHero ? (
                 <div className="hero">
                   {planetOk ? (
-                    <Planet3D busy={busy} onFail={() => setPlanetOk(false)} />
+                    <Planet3D busy={busy} onFail={() => setPlanetOk(false)} w={360} h={360} radius={0.265} interactive={false} />
                   ) : (
                     <div className="planet" aria-hidden="true">
                       <div className="ringwrap"><div className="ring back" /></div>
@@ -621,7 +597,13 @@ export default function Chat() {
                 </div>
               ) : (
                 <div className="msgs">
-                  {msgs.map((m) => <MsgRow key={m.key} m={m} onSettings={openSettings} />)}
+                  {msgs.map((m) => (
+                    <div key={m.key} className={`msg ${m.role}`}>
+                      {m.imgs && <MsgImages imgs={m.imgs} />}
+                      {m.role === "assistant" ? <Markdown text={m.content} /> : <div className="plain">{m.content}</div>}
+                      {m.toSettings && <div><button className="txt-btn" onClick={() => setView("settings")}>Открыть настройки</button></div>}
+                    </div>
+                  ))}
                   {stream === "" && <div className="msg assistant typing">{status || "PRISM думает…"}</div>}
                   {stream !== null && stream !== "" && <div className="msg assistant"><Markdown text={stream} /></div>}
                   <div ref={endRef} />

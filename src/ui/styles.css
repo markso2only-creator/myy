@@ -428,8 +428,8 @@ body[data-window="full"] { background: var(--bg0,#070818); }
 :root { --ease-out: cubic-bezier(.2,.8,.2,1); }
 
 /* Сообщения: появление слева/справа */
-@keyframes msgInR { from { opacity: 0; transform: translateX(14px) scale(.97); } to { opacity: 1; transform: none; } }
-@keyframes msgInL { from { opacity: 0; transform: translateX(-14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes msgInR { from { opacity: 0; transform: translateX(6px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes msgInL { from { opacity: 0; transform: translateX(-6px) scale(.99); } to { opacity: 1; transform: none; } }
 .msg.user { animation: msgInR .32s var(--ease-out) both; }
 .msg.assistant, .msg.error { animation: msgInL .36s var(--ease-out) both; }
 
@@ -461,14 +461,14 @@ body[data-window="full"] { background: var(--bg0,#070818); }
 .chip:hover { transform: translateY(-3px); box-shadow: 0 8px 22px rgba(var(--ac,90,100,255),.25); }
 
 /* Главный экран полного окна: плавный выход и подсказки по очереди */
-@keyframes heroIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes heroIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .hero { animation: heroIn .55s var(--ease-out) both; }
 .chip { animation: heroIn .5s var(--ease-out) both; }
 .chip:nth-child(1) { animation-delay: .12s; } .chip:nth-child(2) { animation-delay: .2s; }
 .chip:nth-child(3) { animation-delay: .28s; } .chip:nth-child(4) { animation-delay: .36s; }
 
 /* Список чатов: появление строк */
-@keyframes rowIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes rowIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 .conv { animation: rowIn .28s var(--ease-out) both; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -521,7 +521,7 @@ html.lite .wave, html.lite .orb-spec, html.lite .orb-spec2 { filter: none !impor
 
 /* ===== Доп. анимации (v0.9.4). Лёгкий режим и prefers-reduced-motion отключают их ===== */
 :root { --spring: cubic-bezier(.34, 1.56, .64, 1); }
-@keyframes viewIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes viewIn { from { opacity: 0; transform: translateY(6px) scale(.995); } to { opacity: 1; transform: none; } }
 @keyframes popIn { from { opacity: 0; transform: scale(.88) translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--ac,110,120,255),.45); } 50% { box-shadow: 0 0 0 9px rgba(var(--ac,110,120,255),0); } }
@@ -547,7 +547,7 @@ html.lite .wave, html.lite .orb-spec, html.lite .orb-spec2 { filter: none !impor
 
 /* кнопки: пружинный отклик */
 
-.txt-btn:hover, .newchat:hover, .chip:hover { transform: translateY(-2px) scale(1.03); }
+.txt-btn:hover, .newchat:hover, .chip:hover { transform: translateY(-1px) scale(1.01); }
 
 
 .chip:hover { box-shadow: 0 8px 22px rgba(var(--ac,110,120,255),.28); }
@@ -1040,13 +1040,12 @@ html.apple .settings-block button:not([class]):active:enabled { transform: scale
 html.apple .settings-block button:not([class]):disabled { opacity: .4; cursor: default; }
 html.apple .settings-block :is(textarea, input:not([type]), input[type="text"]) { box-sizing: border-box; width: 100%; padding: 8px 12px; border: 0; border-radius: 10px; color: inherit; background: rgba(var(--ov, 255,255,255), .08); font: inherit; }
 
-/* v33: 3D-планета (WebGL). Холст прозрачный, поэтому свечение ложится на фон приложения. */
-.planet3d { display: block; flex: none; max-width: 100%; margin: -18px 0 -26px; cursor: grab; touch-action: none; filter: drop-shadow(0 16px 20px rgba(0,0,0,.4)); animation: planetIn .9s var(--ease-out) both; }
-.planet3d:active { cursor: grabbing; }
-@keyframes planetIn { from { opacity: 0; transform: scale(.86) translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: drop-shadow(0 16px 20px rgba(0,0,0,.4)); } }
-.lite .planet3d, html.lite .planet3d { animation: none; }
-@media (prefers-reduced-motion: reduce) { .planet3d { animation: none; } }
-@media (max-height: 700px) { .planet3d { transform: scale(.82); margin: -34px 0 -44px; } }
+/* v33: 3D-планета (WebGL). Квадратный прозрачный холст оставляет кольцу запас по краям,
+   поэтому оно не обрезается прямоугольными границами. Движение — только плавное авто-вращение. */
+.planet3d { display: block; flex: none; width: 360px; height: 360px; max-width: 100%; margin: -10px 0 -18px; cursor: default; pointer-events: none; touch-action: auto; filter: none; }
+.lite .planet3d, html.lite .planet3d { filter: none; }
+@media (prefers-reduced-motion: reduce) { .planet3d { animation: none !important; } }
+@media (max-height: 700px) { .planet3d { transform: scale(.82); margin: -28px 0 -36px; } }
 
 /* v32.1: быстрый чат (клик по сфере). Окно прозрачное, карточка со скруглением. */
 body[data-window="quick"] { background: transparent; margin: 0; overflow: hidden; }

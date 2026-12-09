@@ -44,7 +44,7 @@ interface Props {
  * Тянется мышью (вращение с инерцией). Рендерит только пока окно видно и активно, в лёгком режиме и при
  * «уменьшении движения» рисует один статичный кадр. Нет WebGL — вызывает onFail (родитель покажет запасной вариант).
  */
-export default function Planet3D({ busy = false, onFail, w = 360, h = 280, radius = 0.31, ring = true, interactive = true, energy, palette = null, active, fps = 30, className = "planet3d" }: Props) {
+export default function Planet3D({ busy = false, onFail, w = 360, h = 360, radius = 0.265, ring = true, interactive = false, energy, palette = null, active, fps = 30, className = "planet3d" }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef({ busy, energy, palette, active });
   live.current = { busy, energy, palette, active };
@@ -77,12 +77,12 @@ export default function Planet3D({ busy = false, onFail, w = 360, h = 280, radiu
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = (n: string) => gl.getUniformLocation(prog, n);
-    const u = { res: U("uRes"), time: U("uTime"), c1: U("uC1"), c2: U("uC2"), hi: U("uHi"), energy: U("uEnergy"), tilt: U("uTilt"), light: U("uLight"), rot: U("uRot"), ring: U("uRing"), r: U("uR") };
+    const u = { res: U("uRes"), time: U("uTime"), spin: U("uSpin"), c1: U("uC1"), c2: U("uC2"), hi: U("uHi"), energy: U("uEnergy"), tilt: U("uTilt"), light: U("uLight"), rot: U("uRot"), ring: U("uRing"), r: U("uR") };
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
 
     let colors = readColors();
-    let t = 3.0, energyNow = 0, last = 0, raf = 0, running = false, lost = false;
+    let t = 3.0, spin = 0, energyNow = 0, last = 0, raf = 0, running = false, lost = false;
     const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
     const rot = { x: 0, y: 0, vx: 0 };                 // поворот мышью (рыскание поверхности, наклон оси) и инерция
     const drag = { on: false, moved: 0, lx: 0, ly: 0, lt: 0 };
@@ -94,6 +94,7 @@ export default function Planet3D({ busy = false, onFail, w = 360, h = 280, radiu
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(u.res, canvas.width, canvas.height);
       gl.uniform1f(u.time, t);
+      gl.uniform1f(u.spin, spin);
       gl.uniform3f(u.c1, ...pal.c1); gl.uniform3f(u.c2, ...pal.c2); gl.uniform3f(u.hi, ...pal.hi);
       gl.uniform1f(u.energy, energyNow);
       gl.uniform2f(u.tilt, tilt.x, tilt.y);
@@ -118,6 +119,7 @@ export default function Planet3D({ busy = false, onFail, w = 360, h = 280, radiu
         pulse.current = Math.max(0, pulse.current - dt * 0.9);
         energyNow = stepEnergy(energyNow, targetEnergy(), dt);
         t += dt * (1 + 2.5 * energyNow);
+        spin += dt * 0.010; // очень медленное независимое вращение всей планеты
         tilt.x += (tilt.tx - tilt.x) * Math.min(1, dt * 4);
         tilt.y += (tilt.ty - tilt.y) * Math.min(1, dt * 4);
         if (!drag.on) {                                  // инерция после броска и мягкий возврат наклона
