@@ -123,8 +123,8 @@ void main() {
     col += uC2 * 0.18 * (1.0 - diff) * smoothstep(-0.5, 0.2, ndl) * 0.8;      // тёплый/холодный отсвет у терминатора
     vec3 Hh = normalize(L + V);
     vec3 ns = normalize(mix(n, nb, 0.3));
-    float spec = pow(max(dot(ns, Hh), 0.0), 48.0) * 0.55 * shadow;
-    float sheen = pow(max(dot(ns, Hh), 0.0), 9.0) * 0.12 * shadow;
+    float spec = pow(max(dot(ns, Hh), 0.0), 64.0) * 0.30 * shadow;
+    float sheen = pow(max(dot(ns, Hh), 0.0), 12.0) * 0.07 * shadow;
     // стеклянная кромка и отражение софтбокса
     float ndv = max(dot(n, V), 0.0);
     float fres = pow(1.0 - ndv, 3.0);
@@ -138,7 +138,8 @@ void main() {
     vec3 cloudCol = mix(vec3(0.88, 0.95, 1.0), uHi, 0.22) * (0.20 + 1.0 * cdiff * shadow);
     col = mix(col, cloudCol, cloud * 0.62);
     // атмосфера: рассеяние сильнее на освещённой стороне
-    col += uHi * fres * (0.25 + 0.55 * uEnergy) * (0.15 + 1.05 * smoothstep(-0.15, 0.7, ndlS));
+    // Atmospheric limb: restrained blue-grey scattering, not a neon outline.
+    col += uHi * fres * (0.18 + 0.20 * uEnergy) * (0.12 + 0.72 * smoothstep(-0.15, 0.7, ndlS));
     // затемнение к краю (объём) и внутреннее затенение на ночной стороне
     col *= mix(0.60, 1.0, pow(ndv, 0.40));
     col *= 1.0 + 0.20 * uEnergy;
@@ -147,8 +148,8 @@ void main() {
 
   // свечение вокруг планеты
   float d = length(p);
-  float glowK = mix(0.42, 0.20, uLight) * (1.0 + 0.9 * uEnergy);
-  float glow = exp(-(d - 1.0) * 3.2) * glowK * (1.0 - cover) * step(0.0, d - 0.9);
+  float glowK = mix(0.20, 0.11, uLight) * (1.0 + 0.30 * uEnergy);
+  float glow = exp(-(d - 1.0) * 4.0) * glowK * (1.0 - cover) * step(0.0, d - 0.94);
   vec3 glowCol = mix(uC1, uHi, 0.45) * glow;
   base.rgb += glowCol;
   base.a = clamp(base.a + glow * 0.9, 0.0, 1.0);
@@ -166,11 +167,13 @@ void main() {
         // тень планеты на кольце
         float bb = dot(pr, L), cc = dot(pr, pr) - 1.0, hq = bb * bb - cc;
         float sh = (bb < 0.0 && hq > 0.0) ? smoothstep(0.0, 0.35, hq) : 0.0;
-        vec3 rc = mix(uC2, uHi, 0.45 + 0.4 * sin(k * 12.0));
-        rc = mix(rc, vec3(1.0), 0.25);
+        // Muted mineral/ice ring: fine tonal variation instead of neon rainbow bands.
+        float ringTone = 0.5 + 0.5 * sin(k * 34.0 + dens * 4.0);
+        vec3 rc = mix(vec3(0.30, 0.39, 0.44), vec3(0.72, 0.81, 0.82), ringTone * 0.42);
+        rc = mix(rc, uHi, 0.12);
         float lightSide = 0.35 + 0.65 * abs(dot(vec3(0.0, 1.0, 0.0), L));
         vec3 col = rc * (0.18 + 0.95 * lightSide * (1.0 - 0.85 * sh));
-        float a = clamp(dens * (0.9 + 0.3 * uEnergy), 0.0, 0.95);
+        float a = clamp(dens * (0.48 + 0.12 * uEnergy), 0.0, 0.68);
         ring = vec4(col * a, a);
       }
     }
