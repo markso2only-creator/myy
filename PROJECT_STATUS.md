@@ -1,5 +1,14 @@
 # PRISM Desktop — статус (v33.0.0)
 
+## v33 — AI, Router и Agent: возможности моделей (Ollama /api/show или оценка по названию), защита роутера и агента от моделей-эмбеддеров, предупреждения по слотам и «Проверить маршрут». Проверено: tsc, vite build, 35 тестов, 8 Rust-тестов caps.rs в изолированном крейте. НЕ проверено: компиляция всего Rust-кода (router.rs, desktop.rs, lib.rs, floating_widget.rs) — на Linux без Windows-тулчейна полный крейт не собирается; запуск на Windows.
+
+## v32.3 — больше 3D (рельеф, облака, вращение мышью, 3D-сфера). Проверено в headless Chromium (кадры планеты и сферы в трёх состояниях), tsc, vite build, тесты. Не проверено на Windows: производительность WebGL на слабых ПК и прозрачность окна сферы с canvas.
+
+## v32.2 — 3D-планета и быстрый чат по клику на сферу (не проверено на Windows)
+- Проверено в этой среде: шейдер планеты скомпилирован и отрисован в headless Chromium (кадры просмотрены); окно быстрого чата проверено в браузере с имитацией Tauri (раскрытие, отправка, ответ); `tsc --noEmit`, `vite build`, `npm test` (32 теста) — без ошибок.
+- Не проверено: Rust (`cargo check` не собирается на Linux без GTK/WebKit; правки в `floating_widget.rs` — две небольшие), создание и позиционирование окна `quick` на Windows, фокус ввода в окне без рамки, сворачивание при потере фокуса, прозрачность углов, производительность WebGL на слабых ПК.
+
+
 ## Дорожная карта v24–v27 (этапы не равны номеру версии приложения)
 - v24 сфера: код есть; на Windows не проверено.
 - v25 типографика и UI: в работе (шкала шрифтов, состояния элементов).
@@ -77,12 +86,3 @@
 - Проверено: `npm install`, `tsc --noEmit`, `vite build`, `npm test` — результаты в отчёте сеанса. Rust не компилировался.
 - Проблемы: нет `package-lock.json` (сборки невоспроизводимы); Apple Planet и Liquid Glass не проверены на Windows.
 - Второй сеанс: на Linux (Rust 1.97) `cargo test` — 64/64; код под `cfg(windows)` не компилировался. Бандл разделён, lock-файл добавлен.
-
-
-## v33.0.0 — Model storage location
-- [x] Configurable storage directory for PRISM-managed GGUF and Whisper files.
-- [x] Folder picker and open-folder action on Windows.
-- [x] Existing top-level model files are migrated without overwriting destination files.
-- [x] PRISM-launched Ollama receives OLLAMA_MODELS for the selected folder.
-- [ ] Runtime verification on Windows is still required.
-- [ ] Existing Ollama model blobs are not automatically migrated; Ollama must be closed and its existing data migration handled separately.
