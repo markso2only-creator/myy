@@ -11,6 +11,7 @@ mod pc;
 mod pc_core;
 mod perf;
 mod stats;
+#[path = "storage.rs"]
 mod storage;
 mod tray;
 mod update;
