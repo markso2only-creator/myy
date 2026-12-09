@@ -1,10 +1,12 @@
-import { parseGen, Gen } from "./themeGen";
+import { parseGen, Gen } from "./lib";
 // Темы оформления. Переменные ставятся на <html>; без темы («default») действуют цвета из styles.css.
 // Тема хранится в localStorage: окна сферы, панели и чата делят один origin, поэтому
 // событие "storage" мгновенно переключает тему во всех открытых окнах.
 export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; light?: boolean; apple?: boolean; mono?: boolean; swatch: string }
 
 export const THEMES: Theme[] = [
+  // Космос (v34): звёздное небо, планета с кольцами, сине-фиолетовое стекло — как на макете «PRISM: Космический AI-ассистент»
+  { id: "cosmos", name: "Космос", h: 232, h2: 262, sat: 92, bgSat: 62, swatch: "radial-gradient(circle at 40% 35%,#8fb4ff,#3b4dff 40%,#160b3d 70%,#02030a)" },
   { id: "mac", name: "macOS · тёмная", h: 211, h2: 211, apple: true, swatch: "linear-gradient(135deg,#1c1c1e 50%,#0a84ff 50%)" },
   { id: "mac-light", name: "macOS · светлая", h: 211, h2: 211, light: true, apple: true, swatch: "linear-gradient(135deg,#f5f5f7 50%,#007aff 50%)" },
   // Apple Planet (v25): спокойная графитово-синяя палитра, системный шрифт, стеклянные панели, пружинные переходы
@@ -97,8 +99,8 @@ export function applyGen(g: Gen) { wr(GEN_KEY, JSON.stringify(g)); setTheme("gen
 
 const ALL = ["--ac", "--acl", "--g1", "--g2", "--hi", "--bgA", "--bgB", "--bg0", "--bg1", "--fg", "--fgh", "--fgm", "--ov", "--sh", "--inp", "--errt", "--okt", "--optbg"];
 
-// Для новых установок (тема ещё не выбрана) по умолчанию действует Apple Planet.
-export const DEFAULT_THEME = "mac";
+// Для новых установок (тема ещё не выбрана) по умолчанию действует «Космос».
+export const DEFAULT_THEME = "cosmos";
 export const getThemeId = () => { try { return localStorage.getItem(KEY) || DEFAULT_THEME; } catch { return DEFAULT_THEME; } };
 export const getHue = () => { try { const n = Number(localStorage.getItem(HUE_KEY) ?? 210); return Number.isFinite(n) ? n : 210; } catch { return 210; } };
 
@@ -115,7 +117,9 @@ export function applyTheme() {
   const t = gen ? genTheme(gen) : THEMES.find((x) => x.id === id);
   const light = !!t?.light;
   document.documentElement.classList.toggle("light", light);
-  document.documentElement.classList.toggle("apple", !!t?.apple || getAppleLook());
+  const cosmos = id === "cosmos";
+  document.documentElement.classList.toggle("cosmos", cosmos);
+  document.documentElement.classList.toggle("apple", !cosmos && (!!t?.apple || getAppleLook()));
   document.documentElement.classList.toggle("mac", id === "mac" || id === "mac-light");
   root.colorScheme = light ? "light" : "dark";
   if (!t || id === "default") return;
@@ -143,6 +147,8 @@ function applyAnimated() {
 export function initTheme() {
   // один раз переводим на новый стиль; потом можно выбрать любую тему в настройках
   if (!rd("prism.mac28")) { wr(KEY, "mac"); wr(APPLE_KEY, "1"); wr("prism.mac28", "1"); }
+  // v34: один раз переводим на тему «Космос» (макет «Космический AI-ассистент»); потом выбор в настройках сохраняется.
+  if (!rd("prism.cosmos34")) { wr(KEY, "cosmos"); wr("prism.cosmos34", "1"); }
   applyTheme();
   window.matchMedia?.("(prefers-color-scheme: light)").addEventListener?.("change", () => { if (getThemeId() === "auto") applyTheme(); });
   window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === HUE_KEY || e.key === SCALE_KEY || e.key === LITE_KEY || e.key === FONT_KEY || e.key === APPLE_KEY || e.key === GEN_KEY) applyAnimated(); });

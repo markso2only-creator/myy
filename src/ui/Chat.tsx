@@ -30,8 +30,26 @@ const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
 const toUi = (m: Message, imgs?: ShownImage[]): UiMsg => ({ key: `m${m.id}`, role: m.role, content: m.content, imgs: imgs && imgs.length ? imgs : undefined });
 const attImgs = (all: AttachmentMeta[], mid: number): ShownImage[] => all.filter((a) => a.message_id === mid).map((a) => ({ id: a.id, name: a.name, url: `data:image/jpeg;base64,${a.thumb}` }));
 const plain = (s: string) => s.replace(/[*_`#>[\]]/g, "").replace(/\s+/g, " ").trim();
+const fmtAgo = (sec: number) => {
+  const s = Math.max(0, Date.now() / 1000 - sec);
+  if (s < 60) return "Только что";
+  if (s < 3600) return `${Math.floor(s / 60)} мин назад`;
+  return fmtTime(sec);
+};
+// Тема «Космос» меняет часть разметки (планета-картинка, меню «⋯» у диалога), поэтому следим за классом <html>.
+function useCosmos() {
+  const get = () => document.documentElement.classList.contains("cosmos");
+  const [on, setOn] = useState(get);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setOn(get()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => mo.disconnect();
+  }, []);
+  return on;
+}
 const fmtTime = (sec: number) => {
   const d = new Date(sec * 1000);
+  if (Date.now() / 1000 - sec < 60) return "Только что";
   return d.toDateString() === new Date().toDateString()
     ? d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
     : d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
@@ -56,24 +74,39 @@ const CHIPS = [
   { label: "Краткий пересказ", prefix: "Сделай краткий пересказ: ", icon: <Ic.Doc /> },
 ];
 
-function ConvItem({ c, active, onOpen, onDelete }: { c: Conversation; active: boolean; onOpen: () => void; onDelete: () => void }) {
+function ConvItem({ c, active, onOpen, onDelete, cosmos }: { c: Conversation; active: boolean; onOpen: () => void; onDelete: () => void; cosmos?: boolean }) {
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(false);
+    const t = setTimeout(() => window.addEventListener("click", close), 0);
+    return () => { clearTimeout(t); window.removeEventListener("click", close); };
+  }, [menu]);
   return (
     <div className={`ci${active ? " active" : ""}`}>
       <button className="ci-main" onClick={onOpen}>
         <span className="ci-ico"><Ic.Spark /></span>
         <span className="ci-text">
           <span className="ci-title">{c.title || "Без названия"}</span>
-          <span className="ci-prev">{plain(c.preview) || "…"}</span>
+          {cosmos ? <span className="ci-prev">{fmtAgo(c.updated_at)}</span> : <span className="ci-prev">{plain(c.preview) || "…"}</span>}
         </span>
-        <span className="ci-time">{fmtTime(c.updated_at)}</span>
+        {!cosmos && <span className="ci-time">{fmtTime(c.updated_at)}</span>}
       </button>
-      <button className="ci-del" aria-label="Удалить диалог" title="Удалить диалог" onClick={onDelete}><Ic.Trash /></button>
+      {cosmos ? (
+        <>
+          <button className="ci-more" aria-label="Действия с диалогом" aria-expanded={menu} title="Действия" onClick={() => setMenu((v) => !v)}><Ic.Dots /></button>
+          {menu && <div className="ci-menu" role="menu"><button role="menuitem" onClick={onDelete}><Ic.Trash />Удалить диалог</button></div>}
+        </>
+      ) : (
+        <button className="ci-del" aria-label="Удалить диалог" title="Удалить диалог" onClick={onDelete}><Ic.Trash /></button>
+      )}
     </div>
   );
 }
 
 export default function Chat() {
   const [view, setView] = useState<View>("chat");
+  const cosmos = useCosmos();
   const [cid, setCid] = useState<number | null>(null);
   const [msgs, setMsgs] = useState<UiMsg[]>([]);
   const [convs, setConvs] = useState<Conversation[]>([]);
@@ -427,7 +460,7 @@ export default function Chat() {
       {showSetup && <Setup onClose={() => { setShowSetup(false); void checkStatus(); }} />}
       <aside className="side">
         <div className="side-top" data-tauri-drag-region>
-          <img className="logo" src="/logo.png" alt="" draggable={false} />
+          <img className="logo" src={cosmos ? "/cosmos-logo.png" : "/logo.png"} alt="" draggable={false} />
           <div className="brand">PRISM</div>
           <div className="brand-sub">AI • Локально</div>
         </div>
@@ -467,19 +500,19 @@ export default function Chat() {
           <div className="ci-list">
             {shownConvs.length === 0 && <p className="muted">{convs.length === 0 ? "Диалогов пока нет." : "Ничего не найдено."}</p>}
             {shownConvs.map((c) => (
-              <ConvItem key={c.id} c={c} active={c.id === cid} onOpen={() => open(c.id)} onDelete={() => removeConv(c.id)} />
+              <ConvItem key={c.id} c={c} active={c.id === cid} onOpen={() => open(c.id)} onDelete={() => removeConv(c.id)} cosmos={cosmos} />
             ))}
           </div>
           {clearBtn}
         </section>
       )}
 
-      <main className="main">
+      <main className={`main${showHero ? " is-hero" : ""}${view === "chat" ? " is-chat" : ""}`}>
         <header className="topbar" data-tauri-drag-region>
           <div className="titleblock" data-tauri-drag-region>
             <h1 data-tauri-drag-region>PRISM</h1>
             <div className="substatus" data-tauri-drag-region>
-              <i className={ready ? "ok" : "bad"} />Локальная модель • <span className={ready ? "ok" : "bad"}>{stateText}</span>
+              <i className={ready ? "ok" : "bad"} />{cosmos ? <span className="sub-txt" title={stateText}>Локальная модель <em>▾</em></span> : <>Локальная модель • <span className={ready ? "ok" : "bad"}>{stateText}</span></>}
             </div>
           </div>
           <div className="tb-tools">
@@ -546,7 +579,7 @@ export default function Chat() {
               <div className="ci-list">
                 {convs.length === 0 && <p className="muted">История пуста.</p>}
                 {convs.map((c) => (
-                  <ConvItem key={c.id} c={c} active={c.id === cid} onOpen={() => open(c.id)} onDelete={() => removeConv(c.id)} />
+                  <ConvItem key={c.id} c={c} active={c.id === cid} onOpen={() => open(c.id)} onDelete={() => removeConv(c.id)} cosmos={cosmos} />
                 ))}
               </div>
               {clearBtn}
@@ -576,7 +609,9 @@ export default function Chat() {
               )}
               {showHero ? (
                 <div className="hero">
-                  {planetOk ? (
+                  {cosmos ? (
+                    <div className="cosmo-spacer" aria-hidden="true" />
+                  ) : planetOk ? (
                     <Planet3D busy={busy} onFail={() => setPlanetOk(false)} w={420} h={420} radius={0.245} ring interactive={false} fps={30} palette={{ c1: [0.20, 0.31, 0.40], c2: [0.36, 0.55, 0.62], hi: [0.66, 0.79, 0.82] }} />
                   ) : (
                     <div className="planet" aria-hidden="true">
@@ -610,6 +645,11 @@ export default function Chat() {
                 </div>
               )}
 
+              {cosmos && (
+                <button className="cosmo-orb" onClick={() => wc("close")} title="Свернуть в сферу" aria-label="Свернуть в сферу">
+                  <img src="/cosmos-sphere.png" alt="" draggable={false} />
+                </button>
+              )}
               <div className="dock">
                 <div className="composer2">
                   <button
@@ -624,6 +664,7 @@ export default function Chat() {
                   <AttachImageButton onFiles={pics.addFiles} />
                   <MicButton v={voice} />
                   <VoiceToggles v={voice} />
+                  <div className="c2-field">
                   <textarea
                     ref={inputRef}
                     rows={1}
@@ -643,6 +684,7 @@ export default function Chat() {
                   ) : (
                     <button className="send2" onClick={() => void send()} disabled={!input.trim() && !pics.images.length} aria-label="Отправить" title="Отправить"><Ic.Send /></button>
                   )}
+                  </div>
                 </div>
                 <ImageTray images={pics.images} error={pics.error} onRemove={pics.remove} onDismissError={() => pics.setError(null)}
                   onText={(t) => { setInput((cur) => (cur ? `${cur}\n${t}` : t)); inputRef.current?.focus(); }} />

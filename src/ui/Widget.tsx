@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window";
-import { readPrefs, WIDGET_KEY, WIDGET_POS } from "./widgetPrefs";
+import { readPrefs, WIDGET_KEY, WIDGET_POS } from "./lib";
 
 export default function Widget() {
   const [prefs, setPrefs] = useState(() => readPrefs(localStorage.getItem(WIDGET_KEY)));

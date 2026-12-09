@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test prism.test.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

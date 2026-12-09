@@ -1,8 +1,8 @@
 // PRISM v18 — подготовка изображений в интерфейсе (всё локально: ничего не отправляется, пока пользователь не нажмёт «Отправить»).
 import { useCallback, useRef, useState } from "react";
 import { ImageIn } from "./api";
-import { checkImageFile, fitSize, stripDataUrl, MAX_IMAGES, MAX_SIDE, THUMB_SIDE } from "./visionUtil";
-export * from "./visionUtil";
+import { checkImageFile, fitSize, stripDataUrl, MAX_IMAGES, MAX_SIDE, THUMB_SIDE } from "./lib";
+export { ALLOWED_EXT, ALLOWED_MIME, MAX_RAW_BYTES, MAX_SIDE, THUMB_SIDE, MAX_IMAGES, extOf, checkImageFile, fitSize, stripDataUrl } from "./lib";
 
 export interface PendingImage { id: string; name: string; data: string; thumb: string; url: string; full: string; w: number; h: number }
 

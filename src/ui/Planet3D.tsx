@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-import { FRAG, VERT } from "./planetShader";
-import { parseColor, shouldAnimate, stepEnergy, Rgb } from "./planetUtil";
+import { FRAG, VERT, parseColor, shouldAnimate, stepEnergy, Rgb } from "./lib";
 import { getLite } from "./theme";
 
 function compile(gl: WebGLRenderingContext, type: number, src: string) {

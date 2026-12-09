@@ -5,9 +5,9 @@
 @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 html, body, #root { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-/* Шрифт Anton (SIL OFL 1.1, public/fonts/Anton-OFL.txt) подключён локально. В Anton нет кириллицы:
+/* Шрифт Anton (SIL OFL 1.1, public/Anton-OFL.txt) подключён локально. В Anton нет кириллицы:
    русский текст отображается запасным плотным шрифтом (Impact есть в Windows и содержит кириллицу). */
-@font-face { font-family: "Anton"; src: url("/fonts/Anton-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Anton"; src: url("/Anton-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
 :root { --font-ui: "Anton", Impact, "Arial Narrow", "Segoe UI Variable", "Segoe UI", sans-serif; }
 body { font-family: var(--font-ui); letter-spacing: .01em; font-synthesis: none; color: var(--fgh,#eaf2ff); }
 button, input, textarea, select { font-family: inherit; letter-spacing: inherit; }
@@ -1225,4 +1225,281 @@ body, button, input, textarea, select {
 }
 @media (prefers-reduced-motion: reduce) {
   .app *, .app *::before, .app *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* ================= v34 «Космос» — по макету «PRISM: Космический AI-ассистент» =================
+   Только при html.cosmos (тема «Космос»). Остальные темы не затронуты. */
+:root { --fs-c18: 18px; }
+html.cosmos body[data-window="full"] { background: #02030b; }
+html.cosmos .app {
+  --ac: 70, 105, 255; --acl: 140, 170, 255; --g1: #3b5bff; --g2: #7a4dff; --hi: #9fb6ff;
+  --bg0: #02030b; --bg1: #040713; --ov: 210, 220, 255;
+  --fgh: #f2f5ff; --fgm: #b6c4f2; --muted: #8d97bd; --txt: #f2f5ff;
+  --line: rgba(110, 130, 255, .16);
+  --cz-glass: rgba(9, 14, 32, .72);
+  --cz-edge: rgba(98, 122, 255, .38);
+  --cz-glow: 0 0 22px rgba(60, 100, 255, .28);
+  position: relative; isolation: isolate;
+  padding-bottom: 46px; border: 0; border-radius: 16px; overflow: hidden;
+  color: var(--fgh);
+  background:
+    radial-gradient(60% 40px at 50% 100%, rgba(40, 90, 255, .35), transparent 80%),
+    linear-gradient(180deg, transparent calc(100% - 50px), rgba(20, 40, 120, .25) calc(100% - 46px), #01020a 100%),
+    #02030b;
+  font-family: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+/* «пол» под панелями: тонкая светящаяся линия горизонта, как на макете */
+html.cosmos .app::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 44px; height: 2px; pointer-events: none; z-index: 3;
+  background: linear-gradient(90deg, transparent, rgba(70, 110, 255, .5) 18%, rgba(130, 90, 255, .55) 50%, rgba(70, 140, 255, .5) 82%, transparent);
+  filter: blur(1px);
+}
+
+/* --- Боковая панель --- */
+html.cosmos .app .side {
+  width: 248px; box-sizing: border-box; padding: 38px 14px 14px; z-index: 2;
+  background: linear-gradient(180deg, rgba(8, 12, 30, .96), rgba(3, 6, 17, .98) 40%, rgba(4, 8, 22, .98));
+  border: 1px solid rgba(70, 80, 170, .45); border-radius: 18px;
+  box-shadow: inset 0 0 30px rgba(40, 60, 180, .12), 0 0 24px rgba(40, 70, 220, .18);
+  backdrop-filter: none;
+}
+html.cosmos .app .side-top { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 0 22px; gap: 0; }
+html.cosmos .app .logo { width: 88px; height: 88px; filter: none; margin-bottom: 14px; }
+html.cosmos .app .brand { font-size: 25px; font-weight: 700; letter-spacing: .01em; color: #f3f6ff; background: none; -webkit-text-fill-color: currentColor; line-height: 1.1; }
+html.cosmos .app .brand-sub { display: block; margin-top: 4px; font-size: var(--fs-base); color: #a9b6e0; letter-spacing: 0; }
+html.cosmos .app .nav { gap: 0; margin-top: 2px; }
+html.cosmos .app .nav button {
+  height: 46px; padding: 0 14px; gap: 16px; white-space: nowrap; border-radius: 12px; border: 1px solid transparent;
+  font-size: var(--fs-lg); font-weight: 500; color: #c3cff5; background: none; box-shadow: none;
+}
+html.cosmos .app .nav button svg { width: 24px; height: 24px; padding: 0; background: none; color: #bccbef; stroke-width: 1.6; flex: none; }
+html.cosmos .app .nav button:hover { background: rgba(90, 120, 255, .09); color: #fff; transform: none; }
+html.cosmos .app .nav button.on {
+  height: 50px; margin-bottom: 8px; color: #fff; font-weight: 600;
+  background: linear-gradient(90deg, rgba(36, 86, 214, .85), rgba(22, 38, 118, .9) 42%, rgba(34, 98, 246, .9));
+  border-color: rgba(120, 160, 255, .85);
+  box-shadow: 0 0 18px rgba(50, 105, 255, .55), inset 0 0 14px rgba(130, 170, 255, .35);
+}
+html.cosmos .app .nav button.on svg { color: #fff; }
+html.cosmos .app .side-bottom { gap: 14px; }
+html.cosmos .app .mcard {
+  padding: 14px 16px; border-radius: 16px; background: rgba(8, 14, 34, .85);
+  border: 1px solid rgba(40, 70, 220, .6); box-shadow: 0 0 18px rgba(40, 80, 255, .22), inset 0 0 16px rgba(50, 80, 220, .12);
+}
+html.cosmos .app .mcard-title { font-size: var(--fs-md); color: #b6c2ea; }
+html.cosmos .app .mcard-title svg { color: #dfe7ff; }
+html.cosmos .app .mcard-state { margin-top: 8px; font-size: var(--fs-c18); font-weight: 700; }
+html.cosmos .app .mcard-state.ok { color: #3ef0a2; }
+html.cosmos .app .mcard-state.ok i { background: #3ef0a2; box-shadow: 0 0 10px #3ef0a2; width: 11px; height: 11px; }
+html.cosmos .app .mcard-model { font-size: var(--fs-n15); color: #dfe6ff; margin-top: 4px; }
+html.cosmos .app .ver { display: flex; align-items: center; gap: 12px; font-size: var(--fs-base); color: #8f9bd8; }
+html.cosmos .app .ver::before, html.cosmos .app .ver::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(90, 110, 220, .55), transparent); }
+
+/* --- Список чатов --- */
+html.cosmos .app .list {
+  width: 388px; box-sizing: border-box; margin-top: 8px; padding: 18px 12px 14px; gap: 18px; z-index: 2;
+  background: linear-gradient(180deg, rgba(6, 10, 22, .96), rgba(3, 7, 16, .97));
+  border: 1px solid rgba(60, 80, 170, .38); border-radius: 18px;
+  box-shadow: 0 0 22px rgba(40, 70, 200, .14);
+}
+html.cosmos .app .search {
+  height: 56px; padding: 0 10px 0 16px; gap: 14px; border-radius: 16px;
+  background: rgba(6, 10, 22, .9); border: 1px solid rgba(110, 120, 255, .4);
+  box-shadow: 0 0 16px rgba(80, 90, 255, .22), inset 0 0 12px rgba(80, 90, 255, .08);
+}
+html.cosmos .app .search svg { width: 22px; height: 22px; color: #d5ddf8; }
+html.cosmos .app .search input {
+  height: 40px; padding: 0 12px; border-radius: 10px; font-size: var(--fs-n15); color: #e6ebff;
+  background: rgba(22, 28, 50, .55); border: 1px solid rgba(255, 255, 255, .04); box-shadow: none;
+}
+html.cosmos .app .search input::placeholder { color: #8d97bd; }
+html.cosmos .app .search:focus-within { border-color: rgba(140, 160, 255, .75); }
+html.cosmos .app .newchat {
+  height: 54px; border-radius: 14px; font-size: var(--fs-c18); font-weight: 700; gap: 10px; color: #fff;
+  background: linear-gradient(90deg, #3346ff 0%, #3a52f4 45%, #2a84ff 80%, #14a6f5 100%);
+  border: 1px solid rgba(150, 180, 255, .55);
+  box-shadow: 0 0 22px rgba(60, 90, 255, .55), -8px 8px 22px rgba(130, 60, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+html.cosmos .app .newchat svg { width: 22px; height: 22px; }
+html.cosmos .app .newchat:hover { filter: brightness(1.1); transform: translateY(-1px); }
+html.cosmos .app .ci-list { gap: 8px; }
+html.cosmos .app .ci { border-radius: 14px; border: 1px solid rgba(255, 255, 255, .055); background: rgba(14, 20, 40, .45); box-shadow: none; }
+html.cosmos .app .ci:hover { background: rgba(40, 55, 120, .3); }
+html.cosmos .app .ci.active { background: rgba(14, 20, 40, .6); border-color: rgba(120, 140, 255, .14); box-shadow: none; }
+html.cosmos .app .ci-main { padding: 12px 48px 12px 12px; gap: 18px; }
+html.cosmos .app .ci-ico {
+  display: grid; width: 52px; height: 52px; border-radius: 14px; color: #fff;
+  background: rgba(30, 38, 70, .55); border: 1px solid rgba(255, 255, 255, .06);
+}
+html.cosmos .app .ci-ico svg { width: 24px; height: 24px; filter: drop-shadow(0 0 6px rgba(160, 180, 255, .9)); }
+html.cosmos .app .ci-title { font-size: var(--fs-lg); font-weight: 600; color: #f1f4ff; }
+html.cosmos .app .ci-prev { font-size: var(--fs-base); color: #8f99bf; }
+html.cosmos .app .ci-more {
+  position: absolute; top: 12px; right: 10px; width: 32px; height: 28px; border: 0; border-radius: 8px;
+  background: none; color: #c9d2f2; display: grid; place-items: center; cursor: pointer;
+}
+html.cosmos .app .ci-more:hover, html.cosmos .app .ci-more[aria-expanded="true"] { background: rgba(120, 140, 255, .16); color: #fff; }
+html.cosmos .app .ci-menu {
+  position: absolute; top: 42px; right: 8px; z-index: 20; padding: 6px; border-radius: 12px;
+  background: rgba(10, 14, 32, .98); border: 1px solid rgba(110, 130, 255, .35); box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+}
+html.cosmos .app .ci-menu button {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; border-radius: 8px;
+  background: none; color: #ffb3bd; font-size: var(--fs-base); cursor: pointer; white-space: nowrap;
+}
+html.cosmos .app .ci-menu button:hover { background: rgba(255, 90, 110, .14); }
+html.cosmos .app .clear2 {
+  margin: 0 -12px -14px; padding: 22px 0 26px; font-size: var(--fs-lg); color: #c4cdee;
+  border-top: 1px solid rgba(255, 255, 255, .06); border-radius: 0 0 18px 18px; background: none;
+}
+html.cosmos .app .clear2 svg { width: 20px; height: 20px; }
+html.cosmos .app .clear2:hover { color: #fff; }
+html.cosmos .app .clear2.danger { color: #ffb3bd; background: rgba(255, 90, 110, .1); }
+
+/* --- Основная область: космос с планетой --- */
+html.cosmos .app .main { position: relative; z-index: 1; margin-left: -2px; }
+html.cosmos .app .main::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(1px 1px at 12% 78%, #fff, transparent), radial-gradient(1px 1px at 34% 86%, #cfd8ff, transparent),
+    radial-gradient(1.5px 1.5px at 58% 82%, #fff, transparent), radial-gradient(1px 1px at 76% 90%, #b8c6ff, transparent),
+    radial-gradient(1px 1px at 88% 74%, #fff, transparent), radial-gradient(1px 1px at 46% 94%, #dfe5ff, transparent),
+    radial-gradient(1px 1px at 6% 92%, #fff, transparent), radial-gradient(1px 1px at 66% 70%, #cfd8ff, transparent),
+    #01020a;
+}
+/* небо с планетой: картинка во всю ширину, нижняя кромка мягко уходит в темноту */
+html.cosmos .app .main::after {
+  content: ""; position: absolute; top: 0; left: 50%; width: max(100%, 1032px); aspect-ratio: 1032 / 722; z-index: -1; pointer-events: none;
+  transform: translateX(-50%);
+  background: url("/cosmos-space.jpg") center / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
+  transition: filter .5s ease;
+}
+html.cosmos .app .main:not(.is-hero)::after { filter: brightness(.35) saturate(.9); }
+html.cosmos .app .content { position: relative; }
+
+html.cosmos .app .topbar {
+  height: 112px; padding: 24px 14px 0 36px; align-items: flex-start; gap: 0; border-bottom: 0; background: none;
+}
+html.cosmos .app .titleblock { width: 132px; flex: none; }
+html.cosmos .app .titleblock h1 { font-size: 25px; font-weight: 700; letter-spacing: .01em; color: #fff; line-height: 1.15; }
+html.cosmos .app .substatus { align-items: flex-start; margin-top: 4px; gap: 12px; font-size: var(--fs-n15); line-height: 1.35; color: #b9c4e8; }
+html.cosmos .app .substatus i { margin-top: 6px; width: 10px; height: 10px; }
+html.cosmos .app .substatus i.ok { background: #3ef0a2; box-shadow: 0 0 8px #3ef0a2; }
+html.cosmos .app .substatus .sub-txt { max-width: 90px; color: #b9c4e8; }
+html.cosmos .app .substatus .sub-txt em { font-style: normal; font-size: var(--fs-xs); opacity: .8; }
+html.cosmos .app .tb-tools { display: flex; align-items: center; gap: 16px; margin: 6px auto 0 32px; padding: 0; }
+html.cosmos .app .pill {
+  padding: 7px 12px; font-size: var(--fs-base); font-weight: 700; letter-spacing: .02em; border-radius: 999px;
+  color: #7fd8ff; background: rgba(0, 40, 120, .55); border: 1.5px solid #2aa8ff;
+  box-shadow: 0 0 12px rgba(40, 160, 255, .55), inset 0 0 8px rgba(40, 160, 255, .35);
+}
+html.cosmos .app .pill.cloud { color: #ffd98a; border-color: #ffb648; background: rgba(120, 70, 0, .35); box-shadow: 0 0 12px rgba(255, 180, 70, .45); }
+html.cosmos .app .model-quick {
+  width: 214px; height: 42px; padding: 0 38px 0 16px; border-radius: 12px; font-size: var(--fs-n15); color: #eef2ff;
+  background: rgba(9, 13, 23, .92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e8edff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 14px center no-repeat;
+  -webkit-appearance: none; appearance: none; border: 1px solid rgba(255, 255, 255, .08); box-shadow: none;
+}
+html.cosmos .app .model-quick option, html.cosmos .app .model-quick optgroup { background: #0a0f22; color: #eef2ff; }
+html.cosmos .app .tb-tools .txt-btn {
+  height: 60px; padding: 0 18px; border-radius: 18px; font-size: var(--fs-lg); font-weight: 600; line-height: 1.2;
+  color: #f1f4ff; background: rgba(8, 11, 22, .88); border: 1px solid rgba(255, 255, 255, .07);
+  white-space: normal; text-align: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html.cosmos .app .tb-tools .txt-btn:first-of-type { width: 90px; padding: 0 12px; }
+html.cosmos .app .tb-tools .txt-btn:last-of-type { width: 134px; font-weight: 500; color: #dfe5fb; }
+html.cosmos .app .tb-tools .txt-btn:hover:not(:disabled) { background: rgba(40, 55, 130, .55); border-color: rgba(120, 140, 255, .35); transform: none; }
+html.cosmos .app .tb-tools .txt-btn:disabled { opacity: 1; color: #b9c2df; cursor: default; }
+html.cosmos .app .wc { margin-top: -14px; }
+html.cosmos .app .wc button { width: 50px; height: 34px; color: #e9edff; border-radius: 8px; }
+html.cosmos .app .wc button:hover { background: rgba(255, 255, 255, .08); }
+html.cosmos .app .wc button.close:hover { background: #e5384f; }
+
+/* --- Приветствие --- */
+html.cosmos .app .hero { justify-content: flex-end; gap: 0; padding-bottom: 58px; animation: none; }
+html.cosmos .app .cosmo-spacer { flex: 1; }
+html.cosmos .app .hero h2 {
+  margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -.005em; color: #fff;
+  text-shadow: 0 0 22px rgba(120, 150, 255, .45), 0 2px 12px rgba(0, 0, 0, .8);
+}
+html.cosmos .app .hero p { margin-top: 10px; font-size: var(--fs-lg); color: #8fb0f0; text-shadow: 0 1px 8px rgba(0, 0, 0, .9); }
+html.cosmos .app .chips { gap: 14px; margin-top: 24px; }
+html.cosmos .app .chip {
+  height: 56px; padding: 0 26px 0 22px; gap: 14px; border-radius: 20px; font-size: var(--fs-lg); font-weight: 600; color: #f3f6ff;
+  background: rgba(10, 18, 40, .78); border: 1px solid rgba(100, 125, 255, .32);
+  box-shadow: 0 0 16px rgba(60, 90, 255, .18), inset 0 0 14px rgba(70, 100, 255, .1);
+  backdrop-filter: blur(6px);
+}
+html.cosmos .app .chip svg { width: 24px; height: 24px; color: #fff; }
+html.cosmos .app .chip:hover { background: rgba(30, 45, 110, .8); border-color: rgba(140, 160, 255, .6); transform: translateY(-2px); box-shadow: 0 0 22px rgba(70, 100, 255, .4); }
+
+/* --- Поле ввода --- */
+html.cosmos .app .dock { padding: 0 218px 16px 34px; position: relative; z-index: 2; }
+html.cosmos .app .composer2 {
+  min-height: 100px; box-sizing: border-box; align-items: center; gap: 14px; padding: 12px 16px 12px 22px; border-radius: 26px;
+  background: linear-gradient(180deg, rgba(16, 22, 52, .82), rgba(8, 12, 30, .86));
+  border: 1px solid rgba(110, 130, 255, .38);
+  box-shadow: 0 -1px 0 rgba(90, 140, 255, .55), 0 0 26px rgba(60, 90, 255, .28), inset 0 0 24px rgba(80, 100, 255, .1);
+  backdrop-filter: blur(10px);
+}
+html.cosmos .app .composer2:focus-within { border-color: rgba(150, 165, 255, .7); box-shadow: 0 0 30px rgba(80, 110, 255, .45), inset 0 0 24px rgba(80, 100, 255, .12); }
+html.cosmos .app .composer2 .attach {
+  width: 54px; height: 54px; flex: none; color: #f2f5ff; background: rgba(18, 24, 57, .85);
+  border: 1px solid rgba(255, 255, 255, .05); box-shadow: none;
+}
+html.cosmos .app .composer2 .attach svg { width: 23px; height: 23px; }
+html.cosmos .app .composer2 .attach:hover { background: rgba(50, 65, 150, .8); }
+html.cosmos .app .composer2 .attach.on { background: rgba(70, 90, 255, .55); box-shadow: 0 0 14px rgba(80, 110, 255, .6); }
+html.cosmos .app .c2-field {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin-left: 6px;
+  min-height: 72px; box-sizing: border-box; padding: 8px 8px 8px 22px; border-radius: 18px;
+  background: rgba(24, 28, 52, .55); border: 1px solid rgba(255, 255, 255, .07);
+}
+html.cosmos .app .c2-field textarea {
+  flex: 1; min-width: 0; padding: 6px 0; font-size: var(--fs-lg); color: #f2f5ff; background: none; border: 0; box-shadow: none; outline: 0;
+}
+html.cosmos .app .c2-field textarea::placeholder { color: #8f98bc; }
+html.cosmos .app .send2 {
+  width: 56px; height: 56px; flex: none; color: #fff; border: 0;
+  background: radial-gradient(circle at 35% 30%, #8a6cff, #5a3df0 55%, #3a28c0);
+  box-shadow: 0 0 18px rgba(110, 80, 255, .7), inset 0 1px 0 rgba(255, 255, 255, .35); animation: none;
+}
+html.cosmos .app .send2 svg { width: 24px; height: 24px; }
+html.cosmos .app .send2:disabled { opacity: 1; box-shadow: 0 0 14px rgba(110, 80, 255, .45); }
+html.cosmos .app .send2.stop { background: linear-gradient(135deg, #c2203a, #ff5a6e); box-shadow: 0 0 16px rgba(255, 80, 100, .6); }
+.c2-field { display: contents; }
+
+/* --- Стеклянная сфера справа внизу: свернуть окно в сферу --- */
+html.cosmos .app .cosmo-orb {
+  position: absolute; right: 4px; bottom: 2px; z-index: 3; width: 190px; height: 177px; padding: 0; border: 0;
+  background: none; cursor: pointer; transition: transform .3s cubic-bezier(.2, .8, .2, 1), filter .3s;
+}
+html.cosmos .app .cosmo-orb img { width: 100%; height: 100%; display: block; pointer-events: none; }
+html.cosmos .app .cosmo-orb:hover { transform: translateY(-3px) scale(1.03); filter: brightness(1.15); }
+html.cosmos .app .cosmo-orb:focus-visible { outline: 2px solid #9fb6ff; outline-offset: -10px; }
+
+/* --- Сообщения и прочие экраны в «Космосе» --- */
+html.cosmos .app .msgs { position: relative; z-index: 1; }
+html.cosmos .app .msg.user { background: linear-gradient(135deg, #3346ff, #6a3dff); color: #fff; border: 0; box-shadow: 0 0 18px rgba(80, 80, 255, .35); }
+html.cosmos .app .msg.assistant { background: rgba(12, 18, 40, .78); border: 1px solid rgba(110, 130, 255, .22); backdrop-filter: blur(8px); }
+html.cosmos .app .banner { position: relative; z-index: 2; background: rgba(30, 24, 10, .85); }
+html.cosmos .app .settings-block, html.cosmos .app .settings-card, html.cosmos .app .dash-card, html.cosmos .app .dash-panel {
+  background: rgba(10, 15, 34, .78); border-color: rgba(110, 130, 255, .2);
+}
+html.cosmos .app .txt-btn.on { background: linear-gradient(90deg, #3346ff, #2a84ff); color: #fff; }
+
+/* Узкое окно: сфера и широкие отступы не помещаются */
+@media (max-width: 1280px) {
+  html.cosmos .app .cosmo-orb { display: none; }
+  html.cosmos .app .dock { padding-right: 34px; }
+  html.cosmos .app .list { width: 300px; }
+}
+@media (max-width: 1100px) {
+  html.cosmos .app .tb-tools { margin-left: 12px; gap: 8px; }
+  html.cosmos .app .model-quick { width: 160px; }
+}
+html.lite.cosmos .app .composer2, html.lite.cosmos .app .chip, html.lite.cosmos .app .msg.assistant { backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) {
+  html.cosmos .app .composer2, html.cosmos .app .chip, html.cosmos .app .msg.assistant { backdrop-filter: none; background: #0b1028; }
 }

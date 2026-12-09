@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, ModelCaps, OllamaStatus, ProviderInfo, RouterCfg, RouterInfo, RoutePreview, REMOTE_PREFIX, isRemote } from "./api";
-import { capLabels, slotWarning } from "./routerCheck";
+import { capLabels, slotWarning } from "./lib";
 
 const MODES: { id: RouterCfg["mode"]; name: string; text: string }[] = [
   { id: "manual", name: "Manual", text: "Всегда отвечает выбранная вами модель." },

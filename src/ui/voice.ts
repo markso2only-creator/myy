@@ -1,7 +1,7 @@
 // PRISM v17 — голос: запись с микрофона, локальное распознавание (через Rust), озвучивание системными голосами.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import { encodeWav, toBase64, resampleMono, plainForSpeech, splitSentences, micErrorText, errText } from "./voiceUtil";
+import { encodeWav, toBase64, resampleMono, plainForSpeech, splitSentences, micErrorText, errText } from "./lib";
 export { encodeWav, toBase64, resampleMono, plainForSpeech, splitSentences, micErrorText, errText };
 
 export type SttEngine = "windows" | "whisper" | "browser";

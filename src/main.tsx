@@ -6,7 +6,7 @@ import Sphere from "./ui/Sphere";
 import { initTheme } from "./ui/theme";
 import "./ui/styles.css";
 import Widget from "./ui/Widget";
-import { readPrefs, WIDGET_KEY } from "./ui/widgetPrefs";
+import { readPrefs, WIDGET_KEY } from "./ui/lib";
 
 // Окну сферы код чата не нужен: он грузится только в полном окне.
 const Chat = React.lazy(() => import("./ui/Chat"));
@@ -43,3 +43,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <Boundary><React.Suspense fallback={null}>{label === "full" ? <Chat /> : label === "widget" ? <Widget /> : label === "quick" ? <QuickChat /> : <Sphere />}</React.Suspense></Boundary>
   </React.StrictMode>
 );
+
+// Сведения о сборке подставляет vite.config.ts (define). Раньше это объявление лежало в src/build-env.d.ts.
+declare global {
+  const __BUILD_INFO__: { version: string; commit: string; run: string; buildId: string };
+}

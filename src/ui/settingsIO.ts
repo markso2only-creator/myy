@@ -1,6 +1,6 @@
 // Экспорт и импорт настроек оформления PRISM. Ключи API и переписка сюда не входят.
 import { THEMES } from "./theme";
-import { parseGen } from "./themeGen";
+import { parseGen } from "./lib";
 
 export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const UNDO = "prism.settings.undo";
