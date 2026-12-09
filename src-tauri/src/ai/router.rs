@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::State;
 
-use super::{agent, config::AiSettings, providers};
+use super::{agent, caps, config::AiSettings, ollama, providers};
 use crate::storage::history::History;
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -237,15 +237,67 @@ pub fn route(h: &History, cfg: AiSettings, text: &str, research: bool, task: boo
     let r = load(h);
     let kind = classify(text, research, task);
     let is_cloud = |m: &str| model_is_cloud(h, m);
-    let p = pick(&r, &cfg.model, kind, &is_cloud)?;
+    let mut p = pick(&r, &cfg.model, kind, &is_cloud)?;
+    // Модель-эмбеддер не умеет вести диалог: в чат её не направляем, остаётся выбранная пользователем.
+    if let Some(why) = caps::chat_guard(&p.model, &cfg.model) {
+        p.model = cfg.model.clone();
+        p.reason = Some(why);
+    }
     let chosen = if p.model == cfg.model { cfg.clone() } else { with_model(h, &cfg, &p.model).unwrap_or_else(|| cfg.clone()) };
     let fb = r.fallback.trim();
-    let fallback = if !fb.is_empty() && fb != chosen.model && (r.cloud_allowed || !is_cloud(fb)) {
+    let fallback = if !fb.is_empty() && fb != chosen.model && caps::caps_by_name(fb).chat && (r.cloud_allowed || !is_cloud(fb)) {
         with_model(h, &cfg, fb)
     } else {
         None
     };
     Ok(Route { cfg: chosen, reason: p.reason, fallback })
+}
+
+/// Что выберет роутер для данного текста (без отправки запроса): для проверки настроек в интерфейсе.
+#[derive(Serialize)]
+pub struct Preview {
+    pub kind: String,
+    pub model: String,
+    pub cloud: bool,
+    pub reason: Option<String>,
+    pub fallback: Option<String>,
+    pub error: Option<String>,
+}
+
+#[tauri::command]
+pub fn router_preview(h: State<'_, History>, text: String, research: bool, task: bool) -> Preview {
+    let cfg = super::config::load(&h);
+    let kind = match classify(&text, research, task) {
+        Kind::Fast => "fast",
+        Kind::Code => "code",
+        Kind::Smart => "smart",
+        Kind::Default => "default",
+    }
+    .to_string();
+    match route(&h, cfg, &text, research, task) {
+        Ok(r) => Preview {
+            kind,
+            model: providers::display_name(&r.cfg.model),
+            cloud: cfg_is_cloud(&r.cfg),
+            reason: r.reason,
+            fallback: r.fallback.map(|f| providers::display_name(&f.model)),
+            error: None,
+        },
+        Err(e) => Preview { kind, model: String::new(), cloud: false, reason: None, fallback: None, error: Some(e) },
+    }
+}
+
+/// Возможности модели: для локальной модели спрашиваем Ollama, иначе — оценка по названию (поле `source`).
+#[tauri::command]
+pub async fn model_caps(app: tauri::AppHandle, model: String) -> caps::ModelCaps {
+    use tauri::Manager;
+    let host = super::config::load(&app.state::<History>()).host;
+    if !model.starts_with(providers::PREFIX) {
+        if let Some(list) = ollama::show_capabilities(&host, &model).await {
+            return caps::caps_from_ollama(&model, &list);
+        }
+    }
+    caps::caps_by_name(&model)
 }
 
 #[cfg(test)]

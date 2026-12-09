@@ -59,7 +59,6 @@ export const REMOTE_PREFIX = "remote::";
 export const isRemote = (m: string) => m.startsWith(REMOTE_PREFIX);
 
 export interface DiskInfo { mount: string; free: number; total: number }
-export interface ModelStorageInfo { path: string; free: number | null; total: number | null; ollama_path: string; is_custom: boolean }
 export interface SystemInfo { ram_total: number; cpu: string; cores: number; disks: DiskInfo[]; models_dir: string; models_dir_free: number | null }
 export interface GgufFile { name: string; size: number; sha256: string | null }
 export interface LlamaCfg { exe: string; port: number; args: string; running: boolean; model: string }
@@ -79,6 +78,8 @@ export interface RouterCfg {
   mode: "manual" | "auto" | "offline" | "online"; fast: string; code: string; smart: string; online: string; fallback: string;
   cloud_allowed: boolean; cloud_memory: boolean;
 }
+export interface ModelCaps { chat: boolean; code: boolean; vision: boolean; tools: boolean; reasoning: boolean; embedding: boolean; source: string }
+export interface RoutePreview { kind: string; model: string; cloud: boolean; reason: string | null; fallback: string | null; error: string | null }
 export interface RouterInfo { conversation_id: number; model: string; cloud: boolean; reason: string | null }
 
 export interface AgentPlanItem { text: string; status: "pending" | "active" | "done" }
@@ -96,10 +97,6 @@ export interface WhisperModelFile { name: string; size: number }
 export interface VoiceCfg { whisper_exe: string; whisper_model: string; models: WhisperModelFile[] }
 
 export const api = {
-  modelStorageGet: () => invoke<ModelStorageInfo>("model_storage_get"),
-  modelStorageSet: (path: string) => invoke<ModelStorageInfo>("model_storage_set", { path }),
-  modelStoragePick: () => invoke<string>("model_storage_pick"),
-  modelStorageOpen: () => invoke<void>("model_storage_open"),
   agentStart: (goal: string) => invoke<void>("agent_start", { goal }),
   agentConfirm: (id: string, approve: boolean) => invoke<void>("agent_confirm", { id, approve }),
   agentStop: () => invoke<void>("agent_stop"),
@@ -178,6 +175,8 @@ export const api = {
   llamacppStop: () => invoke<void>("llamacpp_stop"),
   routerGet: () => invoke<RouterCfg>("router_get"),
   routerLast: () => invoke<RouterInfo | null>("router_last"),
+  routerPreview: (text: string, research: boolean, task: boolean) => invoke<RoutePreview>("router_preview", { text, research, task }),
+  modelCaps: (model: string) => invoke<ModelCaps>("model_caps", { model }),
   routerSave: (cfg: RouterCfg) => invoke<void>("router_save", { cfg }),
   multiAsk: (prompt: string, models: string[], run: number) => invoke<void>("multi_ask", { prompt, models, run }),
   multiStop: () => invoke<void>("multi_stop"),

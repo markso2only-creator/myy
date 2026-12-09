@@ -23,5 +23,5 @@ test("shouldAnimate: лёгкий режим, reduced-motion, скрытое и�
   for (const k of ["visible", "focused"] as const) assert.equal(shouldAnimate({ ...on, [k]: false }), false);
 });
 test("шейдер содержит нужные uniform и main", () => {
-  for (const u of ["uRes", "uTime", "uC1", "uC2", "uHi", "uEnergy", "uTilt", "uLight", "void main"]) assert.ok(FRAG.includes(u), u);
+  for (const u of ["uRes", "uTime", "uC1", "uC2", "uHi", "uEnergy", "uTilt", "uLight", "uRot", "uRing", "uR", "void main"]) assert.ok(FRAG.includes(u), u);
 });

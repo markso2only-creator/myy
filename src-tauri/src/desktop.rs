@@ -676,6 +676,10 @@ async fn run_goal(app: AppHandle, goal: String, ctl: Ctl) {
         return finish(&app, run_id, "error", "Выбрана облачная модель, а облако запрещено в настройках приватности («Роутер»). Агент передаёт модели списки файлов и их содержимое — выберите локальную модель.".into());
     }
 
+    if !crate::ai::caps::caps_by_name(&cfg.model).chat {
+        return finish(&app, run_id, "error", format!("Модель «{}» предназначена для поиска (эмбеддинги) и не может выполнять шаги. Выберите чат-модель на экране «Модели».", providers::display_name(&cfg.model)));
+    }
+
     let mut msgs: Vec<Value> = vec![json!({"role": "system", "content": system_prompt(&ctx)}), json!({"role": "user", "content": format!("Задача: {goal}")})];
 
     // 1) план

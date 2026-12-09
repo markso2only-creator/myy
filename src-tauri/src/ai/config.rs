@@ -119,31 +119,19 @@ pub async fn ollama_status(app: AppHandle) -> Result<Status, String> {
 
 /// Запуск установленного Ollama (по нажатию кнопки пользователем).
 #[tauri::command]
-pub fn start_ollama(app: AppHandle) -> Result<(), String> {
-    let model_root = crate::models::shared_models_dir(&app)?.join("ollama");
-    std::fs::create_dir_all(&model_root).map_err(|e| format!("Не удалось создать хранилище Ollama: {e}"))?;
-    if std::net::TcpStream::connect_timeout(&"127.0.0.1:11434".parse().map_err(|e| format!("Адрес Ollama: {e}"))?, std::time::Duration::from_millis(250)).is_ok() {
-        return Err("Ollama уже запущена. Чтобы применить новое хранилище, полностью закройте Ollama через значок в системном трее и запустите её кнопкой в PRISM.".into());
-    }
+pub fn start_ollama() -> Result<(), String> {
     let exe = exe_path().ok_or("Ollama не найден. Установите его с ollama.com/download")?;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        let mut child = std::process::Command::new(exe)
+        std::process::Command::new(exe)
             .arg("serve")
-            .env("OLLAMA_MODELS", &model_root)
             .env("OLLAMA_FLASH_ATTENTION", "1") // быстрее и экономнее по видеопамяти
             .env("OLLAMA_KV_CACHE_TYPE", "q8_0") // КВ-кэш вдвое меньше
             .env("OLLAMA_KEEP_ALIVE", crate::perf::keep_alive())
             .creation_flags(0x0800_0008) // CREATE_NO_WINDOW | DETACHED_PROCESS
             .spawn()
             .map_err(|e| e.to_string())?;
-        let marker = app.path().app_data_dir().map_err(|e| e.to_string())?.join("ollama_storage_owner.json");
-        let payload = serde_json::json!({"pid": child.id(), "path": model_root.display().to_string()});
-        if let Err(e) = std::fs::write(&marker, serde_json::to_vec_pretty(&payload).map_err(|e| e.to_string())?) {
-            let _ = child.kill();
-            return Err(format!("Не удалось сохранить привязку хранилища Ollama: {e}"));
-        }
     }
     #[cfg(not(windows))]
     let _ = exe;
@@ -154,8 +142,6 @@ pub fn start_ollama(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn pull_model(app: AppHandle, name: String) -> Result<(), String> {
     crate::net::require_online()?;
-    let host_check = { let h = app.state::<History>(); load(&h).host };
-    if is_local(&host_check) { crate::models::ensure_ollama_storage_owner(&app)?; }
     let name = name.trim().to_string();
     let ok = !name.is_empty()
         && name.len() <= 100

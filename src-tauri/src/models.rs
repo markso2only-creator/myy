@@ -33,153 +33,10 @@ pub struct SystemInfo {
     pub models_dir_free: Option<u64>,
 }
 
-fn storage_config_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("model_storage.json"))
-}
-
-fn configured_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let cfg = storage_config_path(app)?;
-    if let Ok(raw) = std::fs::read_to_string(cfg) {
-        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
-            if let Some(path) = v.get("path").and_then(|x| x.as_str()) {
-                let p = PathBuf::from(path);
-                if p.is_absolute() { return Ok(p); }
-            }
-        }
-    }
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("models"))
-}
-
-pub(crate) fn shared_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let d = configured_models_dir(app)?;
-    std::fs::create_dir_all(&d).map_err(|e| format!("Не удалось создать папку моделей {}: {e}", d.display()))?;
+fn models_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let d = app.path().app_data_dir().map_err(|e| e.to_string())?.join("models");
+    std::fs::create_dir_all(&d).map_err(|e| format!("Не удалось создать папку моделей: {e}"))?;
     Ok(d)
-}
-
-#[derive(Serialize)]
-pub struct ModelStorageInfo {
-    pub path: String,
-    pub free: Option<u64>,
-    pub total: Option<u64>,
-    pub ollama_path: String,
-    pub is_custom: bool,
-}
-
-#[tauri::command]
-pub fn model_storage_get(app: AppHandle) -> Result<ModelStorageInfo, String> {
-    let path = shared_models_dir(&app)?;
-    let disks = Disks::new_with_refreshed_list();
-    let disk = disks.list().iter().filter(|d| path.starts_with(d.mount_point()))
-        .max_by_key(|d| d.mount_point().components().count());
-    let default_dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("models");
-    let default_dir = default_dir.canonicalize().unwrap_or(default_dir);
-    Ok(ModelStorageInfo {
-        path: path.display().to_string(), free: disk.map(|d| d.available_space()),
-        total: disk.map(|d| d.total_space()),
-        ollama_path: path.join("ollama").display().to_string(),
-        is_custom: path != default_dir,
-    })
-}
-
-/// Выбирает каталог хранения. Существующие PRISM GGUF/Whisper-файлы переносятся безопасно;
-/// файлы назначения не перезаписываются. Ollama управляется отдельно через OLLAMA_MODELS.
-#[tauri::command]
-pub fn model_storage_set(app: AppHandle, path: String) -> Result<ModelStorageInfo, String> {
-    let raw = path.trim().trim_matches('"');
-    if raw.is_empty() { return Err("Укажите папку для хранения моделей".into()); }
-    let destination = PathBuf::from(raw);
-    if !destination.is_absolute() { return Err("Путь должен быть абсолютным (например, D:\\PRISM\\Models)".into()); }
-    std::fs::create_dir_all(&destination).map_err(|e| format!("Не удалось создать папку: {e}"))?;
-    let destination = destination.canonicalize().map_err(|e| format!("Не удалось проверить папку: {e}"))?;
-    let old_raw = configured_models_dir(&app)?;
-    let old = if old_raw.exists() { old_raw.canonicalize().unwrap_or(old_raw) } else { old_raw };
-    let mut copied: Vec<(PathBuf, PathBuf)> = Vec::new();
-    if old != destination && old.exists() {
-        let entries: Vec<_> = std::fs::read_dir(&old).map_err(|e| e.to_string())?.flatten()
-            .filter(|e| e.path().is_file()).collect();
-        for entry in &entries {
-            let dst = destination.join(entry.file_name());
-            if dst.exists() {
-                return Err(format!("В новой папке уже существует {}. Ничего не перезаписано; выберите другую папку или разберите конфликт вручную.", entry.file_name().to_string_lossy()));
-            }
-        }
-        for entry in &entries {
-            let src = entry.path();
-            let dst = destination.join(entry.file_name());
-            let copy_result = std::fs::copy(&src, &dst).and_then(|_| {
-                let a = std::fs::metadata(&src)?.len();
-                let b = std::fs::metadata(&dst)?.len();
-                if a != b { return Err(std::io::Error::new(std::io::ErrorKind::Other, "размер копии не совпадает")); }
-                Ok(())
-            });
-            if let Err(e) = copy_result {
-                for (_, created) in &copied { let _ = std::fs::remove_file(created); }
-                let _ = std::fs::remove_file(&dst);
-                return Err(format!("Не удалось безопасно скопировать {}: {e}", src.display()));
-            }
-            copied.push((src, dst));
-        }
-    }
-    let cfg = storage_config_path(&app)?;
-    let tmp = cfg.with_extension("json.tmp");
-    let serialized = serde_json::to_vec_pretty(&serde_json::json!({"path": destination.display().to_string()})).map_err(|e| e.to_string())?;
-    if let Err(e) = std::fs::write(&tmp, serialized) {
-        for (_, created) in &copied { let _ = std::fs::remove_file(created); }
-        return Err(format!("Не удалось сохранить настройку: {e}"));
-    }
-    if let Err(e) = std::fs::rename(&tmp, &cfg) {
-        for (_, created) in &copied { let _ = std::fs::remove_file(created); }
-        let _ = std::fs::remove_file(&tmp);
-        return Err(format!("Не удалось применить настройку: {e}"));
-    }
-    // Настройка уже указывает на проверенные копии: теперь можно удалить оригиналы.
-    for (original, _) in &copied { let _ = std::fs::remove_file(original); }
-    model_storage_get(app)
-}
-
-#[tauri::command]
-pub fn model_storage_pick() -> Result<String, String> {
-    #[cfg(windows)] {
-        let script = r#"Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Выберите папку для моделей PRISM'; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq 'OK') { [Console]::Write($d.SelectedPath) }"#;
-        let out = Command::new("powershell").args(["-NoProfile", "-STA", "-Command", script]).output().map_err(|e| e.to_string())?;
-        if !out.status.success() { return Err("Не удалось открыть выбор папки".into()); }
-        let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if path.is_empty() { return Err("Выбор папки отменён".into()); }
-        Ok(path)
-    }
-    #[cfg(not(windows))] { Err("Выбор папки доступен в Windows. Введите абсолютный путь вручную.".into()) }
-}
-
-#[tauri::command]
-pub fn model_storage_open(app: AppHandle) -> Result<(), String> {
-    let path = shared_models_dir(&app)?;
-    #[cfg(windows)] { Command::new("explorer").arg(path).spawn().map_err(|e| e.to_string())?; Ok(()) }
-    #[cfg(not(windows))] { let _ = path; Err("Открытие папки поддерживается в Windows".into()) }
-}
-
-
-/// Не позволяет скачивать Ollama-модели в неизвестное (обычно системное) хранилище,
-/// если пользователь выбрал собственную папку. Ollama должна быть запущена PRISM.
-pub(crate) fn ensure_ollama_storage_owner(app: &AppHandle) -> Result<(), String> {
-    let info = model_storage_get(app.clone())?;
-    if !info.is_custom { return Ok(()); }
-    #[cfg(windows)] {
-        let marker = app.path().app_data_dir().map_err(|e| e.to_string())?.join("ollama_storage_owner.json");
-        let raw = std::fs::read_to_string(&marker).map_err(|_| "Выбрана отдельная папка моделей, но Ollama не была запущена через PRISM. Полностью закройте Ollama в системном трее и запустите её кнопкой PRISM.".to_string())?;
-        let value: serde_json::Value = serde_json::from_str(&raw).map_err(|_| "Не удалось проверить хранилище Ollama. Перезапустите её через PRISM.".to_string())?;
-        let pid = value.get("pid").and_then(|v| v.as_u64()).ok_or("Неизвестен процесс Ollama. Перезапустите её через PRISM")?;
-        let path = value.get("path").and_then(|v| v.as_str()).unwrap_or("");
-        if PathBuf::from(path) != PathBuf::from(&info.ollama_path) {
-            return Err("Папка Ollama изменилась. Закройте Ollama и запустите её заново через PRISM.".into());
-        }
-        let output = Command::new("tasklist").arg("/FI").arg(format!("PID eq {pid}")).arg("/NH").output().map_err(|e| e.to_string())?;
-        let listing = String::from_utf8_lossy(&output.stdout);
-        if !listing.split_whitespace().any(|token| token == pid.to_string()) {
-            return Err("Процесс Ollama, запущенный PRISM, больше не найден. Закройте оставшиеся процессы Ollama и запустите её через PRISM.".into());
-        }
-        Ok(())
-    }
-    #[cfg(not(windows))] { Err("Проверка выбранного хранилища Ollama пока поддерживается только в Windows".into()) }
 }
 
 /// Свободное место на диске, где лежит `path` (диск с самым длинным совпадающим mount point).
@@ -215,7 +72,7 @@ pub fn system_snapshot(dir: &Path) -> SystemInfo {
 
 #[tauri::command]
 pub fn system_info(app: AppHandle) -> Result<SystemInfo, String> {
-    let dir = shared_models_dir(&app)?;
+    let dir = models_dir(&app)?;
     Ok(system_snapshot(&dir))
 }
 
@@ -303,7 +160,7 @@ fn sidecar(p: &Path) -> PathBuf {
 
 #[tauri::command]
 pub fn gguf_list(app: AppHandle) -> Result<Vec<GgufFile>, String> {
-    let dir = shared_models_dir(&app)?;
+    let dir = models_dir(&app)?;
     let mut out = Vec::new();
     for e in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
@@ -323,7 +180,7 @@ pub fn gguf_delete(app: AppHandle, name: String) -> Result<(), String> {
     if !valid_gguf_name(&name) {
         return Err("Некорректное имя файла".into());
     }
-    let p = shared_models_dir(&app)?.join(&name);
+    let p = models_dir(&app)?.join(&name);
     std::fs::remove_file(&p).map_err(|e| format!("Не удалось удалить файл: {e}"))?;
     let _ = std::fs::remove_file(sidecar(&p));
     Ok(())
@@ -354,7 +211,7 @@ pub async fn gguf_download(app: AppHandle, url: String, filename: String, sha256
             return Err("SHA-256 должен состоять из 64 шестнадцатеричных символов".into());
         }
     }
-    let dir = shared_models_dir(&app)?;
+    let dir = models_dir(&app)?;
     let target = dir.join(&filename);
     if target.exists() {
         return Err("Файл с таким именем уже есть".into());
@@ -460,7 +317,7 @@ pub async fn gguf_verify(app: AppHandle, name: String) -> Result<String, String>
     if !valid_gguf_name(&name) {
         return Err("Некорректное имя файла".into());
     }
-    let p = shared_models_dir(&app)?.join(&name);
+    let p = models_dir(&app)?.join(&name);
     let side = sidecar(&p);
     let known = std::fs::read_to_string(&side).ok().map(|s| s.trim().to_string());
     let p2 = p.clone();
@@ -482,7 +339,7 @@ pub async fn gguf_import(app: AppHandle, file: String, model: String) -> Result<
     if !valid_gguf_name(&file) || !valid_model_name(&model) {
         return Err("Некорректное имя файла или модели".into());
     }
-    let p = shared_models_dir(&app)?.join(&file);
+    let p = models_dir(&app)?.join(&file);
     if !p.exists() {
         return Err("Файл не найден".into());
     }
@@ -616,7 +473,7 @@ pub async fn llamacpp_start(app: AppHandle, file: String) -> Result<String, Stri
     if !valid_gguf_name(&file) {
         return Err("Некорректное имя файла".into());
     }
-    let path = shared_models_dir(&app)?.join(&file);
+    let path = models_dir(&app)?.join(&file);
     if !path.is_file() {
         return Err("GGUF-файл не найден".into());
     }
@@ -725,7 +582,7 @@ pub async fn install_ollama(app: AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
         crate::net::require_online()?;
-        let dir = shared_models_dir(&app)?;
+        let dir = models_dir(&app)?;
         if let Some(free) = free_space(&dir) {
             if free < OLLAMA_MIN_FREE {
                 return Err(format!("Для установки Ollama нужно не менее 4 ГБ свободного места, сейчас {:.1} ГБ", free as f64 / 1e9));

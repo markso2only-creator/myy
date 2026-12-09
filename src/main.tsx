@@ -10,6 +10,7 @@ import { readPrefs, WIDGET_KEY } from "./ui/widgetPrefs";
 
 // Окну сферы код чата не нужен: он грузится только в полном окне.
 const Chat = React.lazy(() => import("./ui/Chat"));
+const QuickChat = React.lazy(() => import("./ui/QuickChat"));
 
 
 const report = (m: string) => invoke("log_line", { msg: m }).catch(() => {});
@@ -39,6 +40,6 @@ if (label === "sphere" && readPrefs(localStorage.getItem(WIDGET_KEY)).on) void i
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Boundary><React.Suspense fallback={null}>{label === "full" ? <Chat /> : label === "widget" ? <Widget /> : <Sphere />}</React.Suspense></Boundary>
+    <Boundary><React.Suspense fallback={null}>{label === "full" ? <Chat /> : label === "widget" ? <Widget /> : label === "quick" ? <QuickChat /> : <Sphere />}</React.Suspense></Boundary>
   </React.StrictMode>
 );

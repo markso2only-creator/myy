@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import Planet3D, { Palette } from "./Planet3D";
+import { getLite } from "./theme";
 
 export type SphereState = "idle" | "listening" | "thinking" | "speaking" | "error";
 
@@ -9,11 +11,16 @@ const log = (m: string) => invoke("log_line", { msg: m }).catch(() => {});
 /** Через сколько без взаимодействия анимации замирают (экономия CPU/GPU). */
 const CALM_MS = 180_000;
 
+// Энергия 3D-шара по состоянию и красная палитра для ошибки.
+const ORB_ENERGY: Record<string, number> = { idle: 0, listening: 0.7, thinking: 0.55, speaking: 0.45, error: 0.9 };
+const RED: Palette = { c1: [0.9, 0.16, 0.2], c2: [1, 0.46, 0.4], hi: [1, 0.72, 0.66] };
+
 export default function Sphere() {
   const [state, setState] = useState<SphereState>("idle");
   const [ping, setPing] = useState(false);
   const [calm, setCalm] = useState(false);
   const [grab, setGrab] = useState(false);
+  const [glOk, setGlOk] = useState(() => !getLite()); // false — лёгкий режим или нет WebGL: прежняя CSS-сфера
   const [hidden, setHidden] = useState(typeof document !== "undefined" && document.hidden);
   const idleTimer = useRef<number | undefined>(undefined);
   const orbRef = useRef<HTMLDivElement>(null);
@@ -72,7 +79,7 @@ export default function Sphere() {
   };
 
   // Всё остальное (клик или перетаскивание) решает Rust: см. sphere_press.
-  return (
+  const orb = (
     <div
       className="stage"
       onPointerEnter={wake}
@@ -88,7 +95,7 @@ export default function Sphere() {
     >
       <div
         ref={orbRef}
-        className={`orb${ping ? " ping" : ""}`}
+        className={`orb${ping ? " ping" : ""}${glOk ? " orb-3d" : ""}`}
         data-state={state}
         data-grab={grab ? "1" : "0"}
         data-calm={(calm || hidden) && state === "idle" ? "1" : "0"}
@@ -98,6 +105,13 @@ export default function Sphere() {
         <div className="orb-halo" />
         <div className="orb-ring" />
         <div className="orb-ring r2" />
+        {glOk && (
+          <Planet3D
+            className="orb-gl" w={120} h={120} radius={0.36} ring={false} interactive={false} fps={24}
+            energy={ORB_ENERGY[state]} palette={state === "error" ? RED : null}
+            active={!hidden && (state !== "idle" || !calm)} onFail={() => setGlOk(false)}
+          />
+        )}
         <div className="orb-body">
           <div className="orb-inner">
             <i className="wave w1" />
@@ -111,4 +125,5 @@ export default function Sphere() {
       </div>
     </div>
   );
+  return orb;
 }

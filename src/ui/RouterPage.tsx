@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api, OllamaStatus, ProviderInfo, RouterCfg, RouterInfo, REMOTE_PREFIX, isRemote } from "./api";
+import { api, ModelCaps, OllamaStatus, ProviderInfo, RouterCfg, RouterInfo, RoutePreview, REMOTE_PREFIX, isRemote } from "./api";
+import { capLabels, slotWarning } from "./routerCheck";
 
 const MODES: { id: RouterCfg["mode"]; name: string; text: string }[] = [
   { id: "manual", name: "Manual", text: "Всегда отвечает выбранная вами модель." },
@@ -18,6 +19,9 @@ export default function RouterPage() {
   const [model, setModel] = useState("");
   const [last, setLast] = useState<RouterInfo | null>(null);
   const [err, setErr] = useState("");
+  const [caps, setCaps] = useState<Record<string, ModelCaps>>({});
+  const [probe, setProbe] = useState("");
+  const [prev, setPrev] = useState<RoutePreview | null>(null);
 
   const load = useCallback(async () => {
     const [a, b, c, d, e] = await Promise.allSettled([api.routerGet(), api.status(), api.providersList(), api.settings(), api.routerLast()]);
@@ -47,6 +51,18 @@ export default function RouterPage() {
     })),
   ];
 
+  // Возможности выбранных в слотах моделей (Ollama сообщает точно, иначе оценка по названию).
+  useEffect(() => {
+    for (const m of [cfg.fast, cfg.code, cfg.smart, cfg.online, cfg.fallback]) {
+      if (m && !caps[m]) api.modelCaps(m).then((c) => setCaps((o) => ({ ...o, [m]: c }))).catch(() => {});
+    }
+  }, [cfg.fast, cfg.code, cfg.smart, cfg.online, cfg.fallback, caps]);
+
+  const check = async () => {
+    setErr("");
+    try { setPrev(await api.routerPreview(probe, false, false)); } catch (e) { setErr(String(e)); }
+  };
+
   const update = async (patch: Partial<RouterCfg>) => {
     const next = { ...cfg, ...patch };
     setCfg(next); setErr("");
@@ -60,6 +76,15 @@ export default function RouterPage() {
         {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
       {hint && <span className="hint">{hint}</span>}
+      {cfg[field] && caps[cfg[field]] && (
+        <span className="hint">
+          {capLabels(caps[cfg[field]]).join(" · ")}{caps[cfg[field]].source === "name" ? " (по названию)" : ""}
+        </span>
+      )}
+      {cfg[field] && (() => {
+        const w = slotWarning(cfg[field], { installed: new Set((oll?.models ?? []).map((m) => m.name)), isCloud: isCloudModel(cfg[field]), mode: cfg.mode, chat: caps[cfg[field]]?.chat });
+        return w ? <span className="hint warn">⚠ {w}</span> : null;
+      })()}
     </label>
   );
 
@@ -109,6 +134,20 @@ export default function RouterPage() {
       <div className="dash-panel">
         <div className="dash-k">Резервная модель</div>
         <Select label="Если основная недоступна, ответит эта модель" field="fallback" hint="Включается, только если основная не дала ни слова ответа (Ollama не запущен, ошибка ключа, нет сети)." />
+      </div>
+
+      <div className="dash-panel">
+        <div className="dash-k">Проверить маршрут</div>
+        <label>Пример запроса
+          <input value={probe} onChange={(e) => setProbe(e.target.value)} placeholder="Например: напиши функцию на Python" />
+        </label>
+        <button className="btn" onClick={() => void check()} disabled={!probe.trim()}>Проверить</button>
+        {prev && (
+          <p className="hint">
+            {prev.error ? `Ошибка: ${prev.error}` : `Тип: ${prev.kind} → ${prev.model} (${prev.cloud ? "облако" : "локально"})${prev.reason ? ` — ${prev.reason}` : ""}${prev.fallback ? `; резерв: ${prev.fallback}` : ""}`}
+          </p>
+        )}
+        <p className="hint">Запрос никуда не отправляется: показывается только выбор модели по текущим настройкам.</p>
       </div>
 
       <div className="dash-panel">

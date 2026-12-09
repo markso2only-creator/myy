@@ -2,6 +2,7 @@
 //! Если включён поиск в интернете, найденные материалы добавляются в запрос к модели.
 
 pub mod agent;
+pub mod caps;
 pub mod config;
 pub mod memory;
 pub mod ollama;

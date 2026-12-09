@@ -1,7 +1,7 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Window, WindowEvent};
 
 use crate::storage::Storage;
 
@@ -247,8 +247,99 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                 let _ = window.hide();
             }
         }
+        WindowEvent::Focused(false) if window.label() == "quick" => {
+            // Потеря фокуса сворачивает быстрый чат (если он не закреплён). Первые 400 мс после показа игнорируем:
+            // Windows может прислать «потерю фокуса» до того, как окно его получило.
+            if !QUICK_PIN.load(Ordering::Relaxed) && now_ms().saturating_sub(QUICK_SHOWN.load(Ordering::Relaxed)) > 400 {
+                let _ = window.hide();
+                QUICK_HIDDEN.store(now_ms(), Ordering::Relaxed);
+            }
+        }
         _ => {}
     }
+}
+
+// ---------- быстрый чат рядом со сферой ----------
+
+const QUICK_W: f64 = 380.0;
+const QUICK_H: f64 = 470.0;
+static QUICK_SHOWN: AtomicU64 = AtomicU64::new(0);
+static QUICK_HIDDEN: AtomicU64 = AtomicU64::new(0);
+static QUICK_PIN: AtomicBool = AtomicBool::new(false);
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// Ставит окно быстрого чата над сферой (выровнено по её правому краю); если сверху нет места, то под сферой.
+fn place_quick(app: &AppHandle, q: &tauri::WebviewWindow) {
+    let Some(s) = app.get_webview_window("sphere") else { return };
+    let (Ok(sp), Ok(ss), Ok(sf)) = (s.outer_position(), s.outer_size(), s.scale_factor()) else { return };
+    let (w, h) = ((QUICK_W * sf).round() as i32, (QUICK_H * sf).round() as i32);
+    let (sw, sh) = (ss.width as i32, ss.height as i32);
+    let overlap = (14.0 * sf) as i32; // у окна сферы есть прозрачные поля вокруг самого шара
+    let mut x = sp.x + sw - w;
+    let mut y = sp.y - h + overlap;
+    if let Some(r) = work_area_at(app, sp.x + sw / 2, sp.y + sh / 2, false) {
+        if y < r.top {
+            y = sp.y + sh - overlap;
+        }
+        (x, y) = clamp_in(r, x, y, w, h);
+    }
+    let _ = q.set_size(PhysicalSize::new(w as u32, h as u32));
+    let _ = q.set_position(PhysicalPosition::new(x, y));
+}
+
+fn show_quick(app: &AppHandle, q: &tauri::WebviewWindow) {
+    place_quick(app, q);
+    QUICK_SHOWN.store(now_ms(), Ordering::Relaxed);
+    let _ = q.show();
+    let _ = q.set_focus();
+    let _ = app.emit_to("quick", "quick-open", ());
+}
+
+/// Открывает или закрывает быстрый чат. Окно создаётся один раз и дальше только прячется/показывается,
+/// поэтому набранный текст и лента сохраняются.
+pub fn toggle_quick(app: &AppHandle) -> Result<(), String> {
+    if let Some(q) = app.get_webview_window("quick") {
+        if q.is_visible().unwrap_or(false) {
+            let _ = q.hide();
+            QUICK_HIDDEN.store(now_ms(), Ordering::Relaxed);
+        } else if now_ms().saturating_sub(QUICK_HIDDEN.load(Ordering::Relaxed)) > 300 {
+            // Если чат только что свернулся из-за клика по сфере (потеря фокуса), повторно не открываем: это «закрыть».
+            show_quick(app, &q);
+        }
+        return Ok(());
+    }
+    let q = tauri::WebviewWindowBuilder::new(app, "quick", tauri::WebviewUrl::App("index.html".into()))
+        .title("PRISM — быстрый чат")
+        .inner_size(QUICK_W, QUICK_H)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(false)
+        .focused(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    show_quick(app, &q);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn quick_hide(app: AppHandle) {
+    if let Some(q) = app.get_webview_window("quick") {
+        let _ = q.hide();
+        QUICK_HIDDEN.store(now_ms(), Ordering::Relaxed);
+    }
+}
+
+/// Закрепить быстрый чат: не сворачивать при потере фокуса.
+#[tauri::command]
+pub fn quick_pin(on: bool) {
+    QUICK_PIN.store(on, Ordering::Relaxed);
 }
 
 // ---------- клик и перетаскивание сферы (нативно, без JS-эвристик) ----------
@@ -278,7 +369,12 @@ fn finish_press(app: &AppHandle, start: Option<PhysicalPosition<i32>>) {
         sphere_drag_finished(app.clone());
     } else {
         let _ = app.emit("sphere-click", ());
-        let _ = open_full_blocking(app, "chat");
+        // Клик по сфере открывает компактный чат рядом с ней, без полного приложения.
+        // Если окно быстрого чата создать не удалось, откроем полное окно, чтобы клик не пропадал впустую.
+        if let Err(e) = toggle_quick(app) {
+            crate::storage::log(app, &format!("toggle_quick: {e}; открываю полное окно"));
+            let _ = open_full_blocking(app, "chat");
+        }
     }
 }
 
