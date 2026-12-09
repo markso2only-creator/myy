@@ -71,3 +71,10 @@
 
 ## v22.0.0
 - PC Customization Engine (исходная версия архива).
+
+
+## Visual refinement (source update)
+- Reworked the chat planet palette toward muted mineral blue-grey tones and reduced neon-like glow/specular intensity.
+- Refined the ring shading to use quieter ice/mineral tones.
+- Replaced the floating sphere's layered CSS glow/rings with the same restrained WebGL orb treatment.
+- Refined the main desktop surfaces, typography, controls, and chat composer toward a graphite visual system.
