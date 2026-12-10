@@ -268,3 +268,18 @@ test("ошибки микрофона переводятся", () => {
   assert.equal(errText("x"), "x");
 });
 }
+
+// ===== v35: темы-сцены =====
+{
+test("темы-сцены: четыре штуки, у каждой есть фон-рисунок и сдвиг оттенка в CSS", () => {
+  const scenes = THEMES.filter((t) => t.scene);
+  assert.deepEqual(scenes.map((t) => t.scene).sort(), ["aurora", "crystal", "green", "room"]);
+  const css = readFileSync(new URL("./src/ui/styles.css", import.meta.url), "utf8");
+  for (const t of scenes) {
+    assert.ok(readFileSync(new URL(`./public/themes/${t.scene}.jpg`, import.meta.url)).length > 20000, t.scene);
+    assert.ok(readFileSync(new URL(`./public/themes/${t.scene}-logo.png`, import.meta.url)).length > 1000, t.scene);
+    assert.ok(css.includes(`html[data-scene="${t.scene}"]`), t.scene);
+  }
+  assert.equal(new Set(THEMES.map((t) => t.id)).size, THEMES.length);
+});
+}

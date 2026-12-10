@@ -26,6 +26,8 @@ if (mode === "source") {
   check(json("src-tauri/tauri.conf.json").version === "../package.json", "tauri.conf.json должен брать версию из ../package.json");
   const cargo = read("src-tauri/Cargo.toml").match(/^version\s*=\s*"([^"]+)"/m)?.[1];
   check(cargo === version, `Cargo.toml=${cargo}, package.json=${version} (python setver.py <N> .)`);
+  const lock = json("package-lock.json");
+  check(lock.version === version && lock.packages?.[""]?.version === version, `package-lock.json=${lock.version}/${lock.packages?.[""]?.version}, package.json=${version}`);
   const expected = (process.env.EXPECTED_VERSION || "").trim().replace(/^v/, "");
   check(!expected || version === expected || version === `${expected}.0.0`, `в коде версия ${version}, ожидалась ${expected}`);
   console.log(`OK: ${buildId}`);
