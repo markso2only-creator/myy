@@ -108,7 +108,7 @@ export default function Sphere() {
         {glOk && (
           <Planet3D
             className="orb-gl" w={144} h={144} radius={0.43} ring={false} interactive={false} fps={24}
-            energy={ORB_ENERGY[state]} palette={state === "error" ? RED : { c1: [0.20, 0.34, 0.43], c2: [0.38, 0.61, 0.68], hi: [0.70, 0.86, 0.88] }}
+            energy={ORB_ENERGY[state]} palette={state === "error" ? RED : null}
             active={!hidden && (state !== "idle" || !calm)} onFail={() => setGlOk(false)}
           />
         )}

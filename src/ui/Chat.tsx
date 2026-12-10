@@ -612,7 +612,7 @@ export default function Chat() {
                   {cosmos ? (
                     <div className="cosmo-spacer" aria-hidden="true" />
                   ) : planetOk ? (
-                    <Planet3D busy={busy} onFail={() => setPlanetOk(false)} w={420} h={420} radius={0.245} ring interactive={false} fps={30} palette={{ c1: [0.20, 0.31, 0.40], c2: [0.36, 0.55, 0.62], hi: [0.66, 0.79, 0.82] }} />
+                    <Planet3D busy={busy} onFail={() => setPlanetOk(false)} w={420} h={420} radius={0.245} ring={false} interactive={false} fps={24} />
                   ) : (
                     <div className="planet" aria-hidden="true">
                       <div className="ringwrap"><div className="ring back" /></div>
