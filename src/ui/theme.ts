@@ -2,11 +2,16 @@ import { parseGen, Gen } from "./lib";
 // Темы оформления. Переменные ставятся на <html>; без темы («default») действуют цвета из styles.css.
 // Тема хранится в localStorage: окна сферы, панели и чата делят один origin, поэтому
 // событие "storage" мгновенно переключает тему во всех открытых окнах.
-export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; light?: boolean; apple?: boolean; mono?: boolean; swatch: string }
+export interface Theme { id: string; name: string; h?: number; h2?: number; sat?: number; bgSat?: number; dark?: number; light?: boolean; apple?: boolean; mono?: boolean; scene?: string; swatch: string }
 
 export const THEMES: Theme[] = [
   // Космос (v34): звёздное небо, планета с кольцами, сине-фиолетовое стекло — как на макете «PRISM: Космический AI-ассистент»
   { id: "cosmos", name: "Космос", h: 232, h2: 262, sat: 92, bgSat: 62, swatch: "radial-gradient(circle at 40% 35%,#8fb4ff,#3b4dff 40%,#160b3d 70%,#02030a)" },
+  // Сцены (v35): то же оформление, что у «Космоса», но другой оттенок и свой фон (public/themes/<scene>.jpg 1032×722; можно заменить своей картинкой).
+  { id: "scene-green", name: "Зелёный неон", h: 140, h2: 118, sat: 85, bgSat: 55, scene: "green", swatch: "radial-gradient(circle at 40% 35%,#c9ffd0,#22d84a 38%,#05300f 70%,#010603)" },
+  { id: "scene-crystal", name: "Кристаллы", h: 268, h2: 285, sat: 90, bgSat: 60, scene: "crystal", swatch: "linear-gradient(135deg,#e3dcff,#8d6cff 45%,#1b0b44)" },
+  { id: "scene-room", name: "Ночная комната", h: 278, h2: 300, sat: 85, bgSat: 55, scene: "room", swatch: "linear-gradient(135deg,#ffd7a0,#7a3fc4 45%,#150d3f)" },
+  { id: "scene-aurora", name: "Северное сияние", h: 245, h2: 170, sat: 88, bgSat: 58, scene: "aurora", swatch: "linear-gradient(135deg,#47ffc3,#7a5cff 50%,#14104a)" },
   { id: "mac", name: "macOS · тёмная", h: 211, h2: 211, apple: true, swatch: "linear-gradient(135deg,#1c1c1e 50%,#0a84ff 50%)" },
   { id: "mac-light", name: "macOS · светлая", h: 211, h2: 211, light: true, apple: true, swatch: "linear-gradient(135deg,#f5f5f7 50%,#007aff 50%)" },
   // Apple Planet (v25): спокойная графитово-синяя палитра, системный шрифт, стеклянные панели, пружинные переходы
@@ -117,7 +122,8 @@ export function applyTheme() {
   const t = gen ? genTheme(gen) : THEMES.find((x) => x.id === id);
   const light = !!t?.light;
   document.documentElement.classList.toggle("light", light);
-  const cosmos = id === "cosmos";
+  const cosmos = id === "cosmos" || !!t?.scene;
+  if (t?.scene) document.documentElement.dataset.scene = t.scene; else delete document.documentElement.dataset.scene;
   document.documentElement.classList.toggle("cosmos", cosmos);
   document.documentElement.classList.toggle("apple", !cosmos && (!!t?.apple || getAppleLook()));
   document.documentElement.classList.toggle("mac", id === "mac" || id === "mac-light");

@@ -265,9 +265,20 @@ export default function Settings({ onBack, onSaved }: Props) {
       <SettingsBackup onChanged={() => { setThemeId(getThemeId()); setHue(getHue()); setScaleS(getScale()); }} />
 
       <div className="settings-block">
-        <label>Тема оформления</label>
+        <label>Темы из концептов PRISM</label>
+        <div className="scene-theme-grid">
+          {THEMES.filter((t) => !!t.scene).map((t) => (
+            <button key={t.id} type="button" className={`scene-theme-card${themeId === t.id ? " on" : ""}`}
+              style={{ backgroundImage: `linear-gradient(180deg, rgba(4,6,18,.02) 15%, rgba(4,6,18,.88) 100%), url("/themes/${t.scene}.jpg")` }}
+              onClick={() => { setThemeId(t.id); setTheme(t.id, hue); }} aria-pressed={themeId === t.id}>
+              <span className="scene-theme-name">{t.name}</span>
+              <span className="scene-theme-check">{themeId === t.id ? "Выбрана" : "Выбрать"}</span>
+            </button>
+          ))}
+        </div>
+        <label>Остальные цветовые темы</label>
         <div className="theme-grid">
-          {THEMES.map((t) => (
+          {THEMES.filter((t) => !t.scene).map((t) => (
             <button key={t.id} type="button" className={`theme-btn${themeId === t.id ? " on" : ""}`}
               onClick={() => { setThemeId(t.id); setTheme(t.id, hue); }}>
               <span className="theme-dot" style={{ background: t.swatch }} />{t.name}
