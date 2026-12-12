@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, GgufFile, LlamaCfg, OllamaStatus, ProviderInfo, SystemInfo, REMOTE_PREFIX, isRemote } from "./api";
+import { api, GgufFile, ModelStorageInfo, LlamaCfg, OllamaStatus, ProviderInfo, SystemInfo, REMOTE_PREFIX, isRemote } from "./api";
+import { suggestPath, sameDisk } from "./lib";
 import { MODELS, ModelInfo, Category, CATEGORY_LABEL, RU_LABEL, PURPOSE_LABEL, Purpose, checkCompat, compareModels, licenseKind, ramNeeded, recommend, findModel, Hw } from "./catalog";
 
 const GB = 1e9;
@@ -56,8 +57,28 @@ export default function Models() {
   const [args, setArgs] = useState("");
   const [custom, setCustom] = useState("");
   const [working, setWorking] = useState("");
+  const [store, setStore] = useState<ModelStorageInfo | null>(null);
+  const [storePath, setStorePath] = useState("");
+  const [storeBusy, setStoreBusy] = useState(false);
   const last = useRef<{ t: number; c: number; key: string }>({ t: 0, c: 0, key: "" });
   const freeRef = useRef<number | null>(null);
+
+  const loadStore = useCallback(() => {
+    api.modelStorageGet().then((v) => { setStore(v); setStorePath(v.path); }).catch(() => {});
+  }, []);
+  useEffect(() => { loadStore(); }, [loadStore]);
+  const pickFolder = async () => {
+    try { setStorePath(await api.modelStoragePick()); } catch (e) { setMsg(String(e)); }
+  };
+  const applyFolder = async () => {
+    setStoreBusy(true); setMsg("");
+    try {
+      const v = await api.modelStorageSet(storePath);
+      setStore(v); setStorePath(v.path); setMsg(`Новые загрузки пойдут в ${v.path}`);
+      const sysNew = await api.systemInfo(); setSys(sysNew); freeRef.current = sysNew.models_dir_free;
+    } catch (e) { setMsg(String(e)); }
+    finally { setStoreBusy(false); }
+  };
 
   const refresh = useCallback(async () => {
     const [a, b, c, d, e, f] = await Promise.allSettled([api.systemInfo(), api.status(), api.settings(), api.providersList(), api.ggufList(), api.llamacppGet()]);
@@ -182,6 +203,28 @@ export default function Models() {
     <div className="mm">
       <div className="dash-head"><h2>Модели</h2><button className="txt-btn" onClick={() => void refresh()}>Обновить</button></div>
       {msg && <p className="hint">{msg}</p>}
+
+      <div className="dash-panel store-panel">
+        <div className="dash-k">Куда скачивать модели</div>
+        <p className="hint">Сейчас: <b>{store?.path ?? sys?.models_dir ?? "…"}</b>{store?.free != null ? ` · свободно ${fmtSize(store.free)}` : ""}. Выберите диск или любую папку — GGUF и Whisper будут сохраняться туда.</p>
+        <div className="disk-chips">
+          {(sys?.disks ?? []).map((d) => (
+            <button key={d.mount} type="button" className={`disk-chip${sameDisk(storePath, d.mount) ? " on" : ""}`} onClick={() => setStorePath(suggestPath(d.mount))} disabled={storeBusy || !!working}>
+              <b>{d.mount}</b><span>{fmtSize(d.free)} свободно из {fmtSize(d.total)}</span>
+              <i className="disk-bar"><u style={{ width: `${Math.min(100, Math.max(2, 100 - (d.free / Math.max(d.total, 1)) * 100))}%` }} /></i>
+            </button>
+          ))}
+        </div>
+        <div className="row">
+          <input value={storePath} onChange={(e) => setStorePath(e.target.value)} placeholder="D:\\PRISM\\Models" aria-label="Папка загрузки моделей" />
+          <button type="button" className="txt-btn" onClick={() => void pickFolder()} disabled={storeBusy}>Обзор…</button>
+        </div>
+        <div className="row">
+          <button type="button" className="send" onClick={() => void applyFolder()} disabled={storeBusy || !!working || !storePath.trim() || storePath === store?.path}>{storeBusy ? "Применяю…" : "Использовать эту папку"}</button>
+          <button type="button" className="txt-btn" onClick={() => api.modelStorageOpen().catch((e) => setMsg(String(e)))}>Открыть папку</button>
+        </div>
+        <p className="hint">Уже скачанные GGUF и Whisper переносятся в новую папку без перезаписи. Модели Ollama хранит сама Ollama (папка: {store?.ollama_path ?? "…"}).</p>
+      </div>
 
       <div className="dash-cards">
         <div className="dash-card"><div className="dash-k">Активный движок</div><div className="dash-v">{engine}</div><div className="dash-sub">{isRemote(model) ? "облачные запросы разрешены" : "локально, без интернета"}</div></div>

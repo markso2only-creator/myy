@@ -1601,3 +1601,55 @@ html[data-scene] .app .main::after {
 /* Стеклянный шар: свечение рисует шейдер, CSS-ореол и тень не нужны */
 .orb-gl.glass { width: 120px; height: 120px; margin: -60px 0 0 -60px; filter: none; }
 .orb.orb-glass .orb-halo, .orb.orb-glass .orb-floor { display: none; }
+
+/* v35.3: выбор диска для моделей */
+.disk-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.disk-chip { display: grid; gap: 3px; min-width: 150px; padding: 9px 12px; text-align: left; border-radius: 12px; color: inherit; cursor: pointer;
+  background: rgba(var(--ov, 255, 255, 255), .05); border: 1px solid rgba(var(--ov, 255, 255, 255), .12);
+  transition: background .2s var(--ease-out, ease), border-color .2s var(--ease-out, ease), box-shadow .2s var(--ease-out, ease), transform .12s ease; }
+.disk-chip b { font-size: var(--fs-base); }
+.disk-chip span { font-size: var(--fs-xs); opacity: .7; }
+.disk-chip:hover:not(:disabled) { background: rgba(var(--ov, 255, 255, 255), .09); border-color: rgba(var(--acl, 150, 190, 255), .5); }
+.disk-chip:active:not(:disabled) { transform: scale(.97); }
+.disk-chip.on { border-color: rgba(var(--acl, 150, 190, 255), .85); box-shadow: 0 0 0 3px rgba(var(--ac, 80, 120, 255), .22); background: rgba(var(--ac, 80, 120, 255), .14); }
+.disk-chip:disabled { opacity: .5; cursor: default; }
+.disk-bar { display: block; height: 4px; border-radius: 4px; overflow: hidden; background: rgba(var(--ov, 255, 255, 255), .12); }
+.disk-bar u { display: block; height: 100%; border-radius: 4px; background: rgba(var(--acl, 150, 190, 255), .85); transition: width .6s var(--ease-out, ease); }
+
+/* v35.3: больше анимаций (только когда движение разрешено и не лёгкий режим) */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.lite) .mm > *, html:not(.lite) .settings > * { animation: riseIn .46s var(--ease-out, cubic-bezier(.2, .8, .2, 1)) both; }
+  html:not(.lite) .mm > *:nth-child(2), html:not(.lite) .settings > *:nth-child(2) { animation-delay: .04s; }
+  html:not(.lite) .mm > *:nth-child(3), html:not(.lite) .settings > *:nth-child(3) { animation-delay: .08s; }
+  html:not(.lite) .mm > *:nth-child(4), html:not(.lite) .settings > *:nth-child(4) { animation-delay: .12s; }
+  html:not(.lite) .mm > *:nth-child(5), html:not(.lite) .settings > *:nth-child(5) { animation-delay: .16s; }
+  html:not(.lite) .mm > *:nth-child(6), html:not(.lite) .settings > *:nth-child(6) { animation-delay: .20s; }
+  html:not(.lite) .mm > *:nth-child(n+7), html:not(.lite) .settings > *:nth-child(n+7) { animation-delay: .24s; }
+  html:not(.lite) .dash-card, html:not(.lite) .mm-row { animation: riseIn .4s var(--ease-out, ease) both; }
+  html:not(.lite) .mm-row:nth-child(2n) { animation-delay: .03s; }
+  html:not(.lite) .mm-row:nth-child(3n) { animation-delay: .06s; }
+  /* кнопки: мягкое нажатие и световая дорожка у главной */
+  button { transition: transform .12s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease, opacity .2s ease; }
+  button:active:not(:disabled) { transform: scale(.97); }
+  .send { position: relative; overflow: hidden; }
+  .send::after { content: ""; position: absolute; inset: 0; transform: translateX(-120%); pointer-events: none;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .22) 50%, transparent 70%); }
+  .send:hover:not(:disabled)::after { transform: translateX(120%); transition: transform .7s ease; }
+  /* полоса загрузки: бегущий блик, пока идёт скачивание */
+  .progress { position: relative; overflow: hidden; }
+  .progress > div { transition: width .35s var(--ease-out, ease); position: relative; overflow: hidden; }
+  .progress > div::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent); animation: dlSheen 1.5s linear infinite; }
+  /* сообщения и подсказки */
+  .hint { animation: fadeIn .35s ease both; }
+  /* сфера дышит; в покое и в скрытом окне — замирает */
+  .orb.orb-glass .orb-gl { animation: orbBreath 5.5s ease-in-out infinite; }
+  .orb.orb-glass[data-state="thinking"] .orb-gl { animation: orbBreath 2.2s ease-in-out infinite; }
+  .orb.orb-glass[data-state="listening"] .orb-gl { animation: orbBreath 1.6s ease-in-out infinite; }
+  .orb.orb-glass[data-state="speaking"] .orb-gl { animation: orbBreath 1.1s ease-in-out infinite; }
+  .orb.orb-glass[data-calm="1"] .orb-gl, .orb.orb-glass[data-hidden="1"] .orb-gl { animation: none; }
+}
+@keyframes riseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dlSheen { to { transform: translateX(100%); } }
+@keyframes orbBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }

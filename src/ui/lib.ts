@@ -399,3 +399,15 @@ export function glassHue(c1: Rgb): number {
   if (d > 180) d -= 360; else if (d < -180) d += 360;
   return (d * Math.PI) / 180;
 }
+
+// Предлагаемая папка моделей на диске: «D:\» → «D:\PRISM\Models» (без двойных слэшей).
+export function suggestPath(mount: string): string {
+  const m = mount.trim().replace(/[\\/]+$/, "");
+  return /^[A-Za-z]:$/.test(m) ? `${m}\\PRISM\\Models` : `${m}/PRISM/Models`;
+}
+/** Диск, на котором лежит путь (для подсветки выбранного диска). */
+export function sameDisk(path: string, mount: string): boolean {
+  const a = path.trim().toLowerCase().replace(/\//g, "\\"), b = mount.trim().toLowerCase().replace(/\//g, "\\");
+  const root = b.replace(/\\+$/, "");
+  return root !== "" && a.startsWith(root);
+}

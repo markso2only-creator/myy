@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODELS, checkCompat, recommend, ramNeeded, findModel, licenseKind, compareModels } from "./src/ui/catalog";
-import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE } from "./src/ui/lib";
+import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE, suggestPath, sameDisk } from "./src/ui/lib";
 import { slotWarning, capLabels } from "./src/ui/lib";
 import { exportSettings, importSettings, undoImport, Store } from "./src/ui/settingsIO";
 import { THEMES, DEFAULT_THEME } from "./src/ui/theme";
@@ -84,6 +84,13 @@ test("поворот оттенка: по умолчанию 0, красная �
   assert.equal(glassHue(GLASS_BASE), 0);
   assert.ok(Math.abs(glassHue([0.9, 0.16, 0.2])) > 1);
   assert.ok(Math.abs(glassHue([0.2, 0.9, 0.3])) <= Math.PI);
+});
+test("папка моделей на диске: предложение и подсветка диска", () => {
+  assert.equal(suggestPath("D:\\"), "D:\\PRISM\\Models");
+  assert.equal(suggestPath("E:"), "E:\\PRISM\\Models");
+  assert.ok(sameDisk("d:\\PRISM\\Models", "D:\\"));
+  assert.ok(!sameDisk("C:\\Users", "D:\\"));
+  assert.ok(!sameDisk("C:\\Users", ""));
 });
 test("шейдер содержит нужные uniform и main", () => {
   for (const u of ["uRes", "uTime", "uC1", "uC2", "uHi", "uEnergy", "uTilt", "uLight", "uRot", "uRing", "uR", "void main"]) assert.ok(FRAG.includes(u), u);
