@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODELS, checkCompat, recommend, ramNeeded, findModel, licenseKind, compareModels } from "./src/ui/catalog";
-import { parseColor, stepEnergy, shouldAnimate, FRAG } from "./src/ui/lib";
+import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE } from "./src/ui/lib";
 import { slotWarning, capLabels } from "./src/ui/lib";
 import { exportSettings, importSettings, undoImport, Store } from "./src/ui/settingsIO";
 import { THEMES, DEFAULT_THEME } from "./src/ui/theme";
@@ -80,8 +80,16 @@ test("shouldAnimate: лёгкий режим, reduced-motion, скрытое и�
   for (const k of ["lite", "reduced"] as const) assert.equal(shouldAnimate({ ...on, [k]: true }), false);
   for (const k of ["visible", "focused"] as const) assert.equal(shouldAnimate({ ...on, [k]: false }), false);
 });
+test("поворот оттенка: по умолчанию 0, красная тема — сдвиг", () => {
+  assert.equal(glassHue(GLASS_BASE), 0);
+  assert.ok(Math.abs(glassHue([0.9, 0.16, 0.2])) > 1);
+  assert.ok(Math.abs(glassHue([0.2, 0.9, 0.3])) <= Math.PI);
+});
 test("шейдер содержит нужные uniform и main", () => {
   for (const u of ["uRes", "uTime", "uC1", "uC2", "uHi", "uEnergy", "uTilt", "uLight", "uRot", "uRing", "uR", "void main"]) assert.ok(FRAG.includes(u), u);
+});
+test("стеклянный шар: нужные uniform и main", () => {
+  for (const u of ["uRes", "uTime", "uTex", "uHue", "uEnergy", "void main"]) assert.ok(GLASS_FRAG.includes(u), u);
 });
 }
 

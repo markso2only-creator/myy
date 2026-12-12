@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { FRAG, VERT, parseColor, shouldAnimate, stepEnergy, Rgb } from "./lib";
+import { FRAG, GLASS_FRAG, VERT, glassHue, parseColor, shouldAnimate, stepEnergy, Rgb } from "./lib";
 import { getLite } from "./theme";
 
 function compile(gl: WebGLRenderingContext, type: number, src: string) {
@@ -35,6 +35,7 @@ interface Props {
   palette?: Palette | null;        // свои цвета вместо темы (например, красный для ошибки)
   active?: boolean;                // внешнее разрешение анимации (для окна сферы, которое никогда не в фокусе)
   fps?: number;
+  look?: "planet" | "glass";       // вид: планета с кольцом или стеклянный шар
   className?: string;
 }
 
@@ -43,7 +44,7 @@ interface Props {
  * Тянется мышью (вращение с инерцией). Рендерит только пока окно видно и активно, в лёгком режиме и при
  * «уменьшении движения» рисует один статичный кадр. Нет WebGL — вызывает onFail (родитель покажет запасной вариант).
  */
-export default function Planet3D({ busy = false, onFail, w = 360, h = 360, radius = 0.265, ring = true, interactive = false, energy, palette = null, active, fps = 30, className = "planet3d" }: Props) {
+export default function Planet3D({ busy = false, onFail, w = 360, h = 360, radius = 0.265, ring = true, interactive = false, energy, palette = null, active, fps = 30, look = "planet", className = "planet3d" }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef({ busy, energy, palette, active });
   live.current = { busy, energy, palette, active };
@@ -63,7 +64,7 @@ export default function Planet3D({ busy = false, onFail, w = 360, h = 360, radiu
     const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power", preserveDrawingBuffer: false }) as WebGLRenderingContext | null;
     const fail = () => failRef.current?.();
     if (!gl) { fail(); return; }
-    const vs = compile(gl, gl.VERTEX_SHADER, VERT), fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+    const vs = compile(gl, gl.VERTEX_SHADER, VERT), fs = compile(gl, gl.FRAGMENT_SHADER, look === "glass" ? GLASS_FRAG : FRAG);
     const prog = gl.createProgram();
     if (!vs || !fs || !prog) { fail(); return; }
     gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
@@ -76,9 +77,35 @@ export default function Planet3D({ busy = false, onFail, w = 360, h = 360, radiu
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = (n: string) => gl.getUniformLocation(prog, n);
-    const u = { res: U("uRes"), time: U("uTime"), spin: U("uSpin"), c1: U("uC1"), c2: U("uC2"), hi: U("uHi"), energy: U("uEnergy"), tilt: U("uTilt"), light: U("uLight"), rot: U("uRot"), ring: U("uRing"), r: U("uR") };
+    const u = { res: U("uRes"), time: U("uTime"), spin: U("uSpin"), c1: U("uC1"), c2: U("uC2"), hi: U("uHi"), energy: U("uEnergy"), tilt: U("uTilt"), light: U("uLight"), rot: U("uRot"), ring: U("uRing"), r: U("uR"), tex: U("uTex"), hue: U("uHue") };
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
+
+    // Стеклянный шар: кадр-образец как текстура (загружается один раз; до загрузки рисуется прозрачный кадр).
+    let texReady = false;
+    const tex = look === "glass" ? gl.createTexture() : null;
+    let img: HTMLImageElement | null = null;
+    if (tex) {
+      img = new Image();
+      img.onload = () => {
+        if (lost || !img) return;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.uniform1i(u.tex, 0);
+        texReady = true;
+        draw();
+      };
+      img.onerror = () => fail();
+      img.src = "/glass-orb.png";
+    }
 
     let colors = readColors();
     let t = 3.0, spin = 0, energyNow = 0, last = 0, raf = 0, running = false, lost = false;
@@ -91,6 +118,7 @@ export default function Planet3D({ busy = false, onFail, w = 360, h = 360, radiu
       if (lost) return;
       const pal = live.current.palette ?? colors;
       gl.clear(gl.COLOR_BUFFER_BIT);
+      if (look === "glass" && !texReady) return;
       gl.uniform2f(u.res, canvas.width, canvas.height);
       gl.uniform1f(u.time, t);
       gl.uniform1f(u.spin, spin);
@@ -101,6 +129,7 @@ export default function Planet3D({ busy = false, onFail, w = 360, h = 360, radiu
       gl.uniform2f(u.rot, rot.x, rot.y);
       gl.uniform1f(u.ring, ring ? 1 : 0);
       gl.uniform1f(u.r, radius);
+      if (look === "glass") gl.uniform1f(u.hue, glassHue(pal.c1));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
@@ -202,10 +231,10 @@ export default function Planet3D({ busy = false, onFail, w = 360, h = 360, radiu
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
-      gl.deleteProgram(prog); gl.deleteShader(vs); gl.deleteShader(fs); gl.deleteBuffer(buf);
+      gl.deleteProgram(prog); gl.deleteShader(vs); gl.deleteShader(fs); gl.deleteBuffer(buf); if (tex) gl.deleteTexture(tex); if (img) { img.onload = null; img.onerror = null; }
       if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext(); // окно снято с экрана: освобождаем видеопамять сразу
     };
-  }, [w, h, radius, ring, interactive, fps]);
+  }, [w, h, radius, ring, interactive, fps, look]);
 
   return <canvas ref={ref} className={className} width={w} height={h} style={{ width: w, height: h }} aria-hidden="true" />;
 }

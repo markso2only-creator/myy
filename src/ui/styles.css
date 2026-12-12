@@ -1212,7 +1212,7 @@ body, button, input, textarea, select {
   filter: none;
   transform: none;
 }
-.app .orb-gl {
+.app .orb-gl:not(.glass) {
   width: 144px;
   height: 144px;
   margin: -72px 0 0 -72px;
@@ -1594,6 +1594,10 @@ html[data-scene] .app .main::after {
 .scene-theme-card { position: relative; display: flex; min-height: 112px; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 12px 14px; overflow: hidden; border: 1px solid rgba(180,190,255,.22); border-radius: 14px; background-size: cover; background-position: center; color: #fff; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.035); transition: border-color .22s ease, transform .22s ease, box-shadow .22s ease; }
 .scene-theme-card:hover { transform: translateY(-2px); border-color: rgba(180,190,255,.65); }
 .scene-theme-card.on { border: 2px solid var(--hi, #9b8cff); padding: 11px 13px; box-shadow: 0 0 0 2px rgba(var(--ac,120,110,255),.2), 0 0 20px rgba(var(--ac,120,110,255),.22); }
-.scene-theme-name { font-size: 14px; font-weight: 700; text-shadow: 0 1px 5px rgba(0,0,0,.8); }
-.scene-theme-check { font-size: 11px; opacity: .82; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+.scene-theme-name { font-size: var(--fs-base); font-weight: 700; text-shadow: 0 1px 5px rgba(0,0,0,.8); }
+.scene-theme-check { font-size: var(--fs-xs); opacity: .82; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
 @media (max-width: 520px) { .scene-theme-grid { grid-template-columns: 1fr; } .scene-theme-card { min-height: 92px; } }
+
+/* Стеклянный шар: свечение рисует шейдер, CSS-ореол и тень не нужны */
+.orb-gl.glass { width: 120px; height: 120px; margin: -60px 0 0 -60px; filter: none; }
+.orb.orb-glass .orb-halo, .orb.orb-glass .orb-floor { display: none; }

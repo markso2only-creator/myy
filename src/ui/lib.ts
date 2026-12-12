@@ -47,6 +47,37 @@ attribute vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
 `;
 
+// Стеклянный шар: кадр-образец (public/glass-orb.png, шар на прозрачном фоне) рисуется как есть.
+// Поверх — только перекраска в цвета темы (поворот оттенка относительно цветов по умолчанию), едва заметное «течение»
+// внутри шара и усиление свечения от состояния.
+export const GLASS_FRAG = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform sampler2D uTex;
+uniform float uHue;
+uniform float uEnergy;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec2 d = uv - 0.5;
+  float rr = length(d) / 0.407;                       // 1.0 — кромка шара
+  float e = uEnergy;
+  float amp = 0.0035 * (1.0 + 2.0 * e) * (1.0 - smoothstep(0.55, 0.92, rr));
+  vec2 off = vec2(sin(d.y * 15.0 + uTime * 0.55), cos(d.x * 13.0 - uTime * 0.45)) * amp;
+  vec4 t = texture2D(uTex, uv + off);
+  float a = t.a;
+  vec3 c = t.rgb / max(a, 0.001);                     // текстура загружена с предумноженной альфой
+  float cs = cos(uHue), sn = sin(uHue);
+  vec3 k = vec3(0.57735027);
+  c = c * cs + cross(k, c) * sn + k * dot(k, c) * (1.0 - cs);
+  float glow = smoothstep(0.98, 1.1, rr);
+  float gain = 1.0 + 0.15 * e + glow * (0.05 * sin(uTime * 0.8) + 0.30 * e);
+  c = clamp(c * gain, 0.0, 1.0);
+  gl_FragColor = vec4(c * a, a);
+}
+`;
+
 export const FRAG = `
 precision highp float;
 uniform vec2 uRes;
@@ -351,4 +382,20 @@ export function localTheme(description: string): { theme: Gen; matched: boolean 
       light, mono: !light && /полностью|монохром|целиком|mono/.test(text),
     },
   };
+}
+
+// Угол поворота оттенка (радианы), чтобы цвета образца совпали с цветом темы. Для цветов темы по умолчанию — 0 (образец как есть).
+export const GLASS_BASE: Rgb = [0.231, 0.357, 1.0]; // --g1 темы по умолчанию (#3b5bff)
+export function hueOf(c: Rgb): number {
+  const [r, g, b] = c;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (d < 1e-6) return 0;
+  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h *= 60;
+  return h < 0 ? h + 360 : h;
+}
+export function glassHue(c1: Rgb): number {
+  let d = hueOf(c1) - hueOf(GLASS_BASE);
+  if (d > 180) d -= 360; else if (d < -180) d += 360;
+  return (d * Math.PI) / 180;
 }

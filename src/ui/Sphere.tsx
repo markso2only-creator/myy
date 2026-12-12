@@ -95,7 +95,7 @@ export default function Sphere() {
     >
       <div
         ref={orbRef}
-        className={`orb${ping ? " ping" : ""}${glOk ? " orb-3d" : ""}`}
+        className={`orb${ping ? " ping" : ""}${glOk ? " orb-3d orb-glass" : ""}`}
         data-state={state}
         data-grab={grab ? "1" : "0"}
         data-calm={(calm || hidden) && state === "idle" ? "1" : "0"}
@@ -107,7 +107,7 @@ export default function Sphere() {
         <div className="orb-ring r2" />
         {glOk && (
           <Planet3D
-            className="orb-gl" w={144} h={144} radius={0.43} ring={false} interactive={false} fps={24}
+            className="orb-gl glass" look="glass" w={120} h={120} radius={0.41} ring={false} interactive={false} fps={24}
             energy={ORB_ENERGY[state]} palette={state === "error" ? RED : null}
             active={!hidden && (state !== "idle" || !calm)} onFail={() => setGlOk(false)}
           />
