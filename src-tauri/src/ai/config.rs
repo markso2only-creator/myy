@@ -150,6 +150,39 @@ pub fn start_ollama(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Перезапускает Ollama через PRISM, чтобы применить выбранную папку хранения.
+/// Вызывается только отдельной кнопкой пользователя: текущие запросы к Ollama будут прерваны.
+#[tauri::command]
+pub async fn restart_ollama(app: AppHandle) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("taskkill")
+            .args(["/F", "/IM", "ollama.exe"])
+            .creation_flags(0x0800_0000)
+            .output();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let addr = "127.0.0.1:11434".parse().map_err(|e| format!("Адрес Ollama: {e}"))?;
+            if std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(200)).is_err() {
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err("Не удалось остановить Ollama. Закройте её через системный трей и повторите.".into());
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        start_ollama(app)?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        Err("Перезапуск Ollama через PRISM поддерживается только в Windows.".into())
+    }
+}
+
 /// Скачивание выбранной пользователем модели. Прогресс — событие `pull-progress`.
 #[tauri::command]
 pub async fn pull_model(app: AppHandle, name: String) -> Result<(), String> {
@@ -169,15 +202,6 @@ pub async fn pull_model(app: AppHandle, name: String) -> Result<(), String> {
     };
     let cancel = Arc::new(Notify::new());
     *app.state::<Pulls>().0.lock().unwrap() = Some(cancel.clone());
-    // Сразу сообщаем интерфейсу о начале операции: до первого ответа Ollama
-    // поток прогресса ещё не существует, из-за чего кнопка выглядела как
-    // будто просто исчезла и вернулась.
-    let _ = app.emit("pull-progress", ollama::PullProgress {
-        name: name.clone(),
-        status: "Подключение к Ollama…".into(),
-        total: 0,
-        completed: 0,
-    });
     let app2 = app.clone();
     let res = ollama::pull(&host, &name, &cancel, |p| {
         let _ = app2.emit("pull-progress", p);
