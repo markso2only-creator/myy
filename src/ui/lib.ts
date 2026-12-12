@@ -411,3 +411,12 @@ export function sameDisk(path: string, mount: string): boolean {
   const root = b.replace(/\\+$/, "");
   return root !== "" && a.startsWith(root);
 }
+
+// Волна от места нажатия на кнопке: размер хватает, чтобы дойти до самого дальнего угла.
+export function rippleGeometry(rect: { left: number; top: number; width: number; height: number }, x: number, y: number) {
+  const px = x - rect.left, py = y - rect.top;
+  const far = Math.max(Math.hypot(px, py), Math.hypot(rect.width - px, py), Math.hypot(px, rect.height - py), Math.hypot(rect.width - px, rect.height - py));
+  const size = Math.ceil(far * 2);
+  return { size, left: px - size / 2, top: py - size / 2 };
+}
+export const RIPPLE_SELECTOR = ".send, .txt-btn, .chip, .newchat, .nav button, .mode-btn, .disk-chip";

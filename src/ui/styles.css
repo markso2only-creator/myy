@@ -1653,3 +1653,48 @@ html[data-scene] .app .main::after {
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dlSheen { to { transform: translateX(100%); } }
 @keyframes orbBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+
+/* ===== v35.4: больше движения и плавности (transform/opacity, только при разрешённом движении, не в лёгком режиме) ===== */
+.rip { position: absolute; border-radius: 50%; pointer-events: none; background: rgba(255, 255, 255, .28); transform: scale(0); opacity: 1; animation: ripOut .6s var(--ease-out, ease-out) forwards; }
+@keyframes ripOut { to { transform: scale(1); opacity: 0; } }
+.send, .txt-btn, .chip, .newchat, .nav button, .mode-btn, .disk-chip { position: relative; overflow: hidden; }
+@keyframes orbFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2.5px; } }
+@keyframes navBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes glowPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--ac, 90, 110, 255), .0); } 50% { box-shadow: 0 0 0 5px rgba(var(--ac, 90, 110, 255), .16); } }
+@keyframes dotBounce { 0%, 80%, 100% { transform: translateY(0); opacity: .45; } 40% { transform: translateY(-3px); opacity: 1; } }
+@keyframes checkPop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* панели и карточки: плавная подсветка рамки при наведении (без сдвигов) */
+  html:not(.lite) .dash-panel, html:not(.lite) .dash-card, html:not(.lite) .settings-block, html:not(.lite) .mm-row, html:not(.lite) .scene-theme-card, html:not(.lite) .mode-btn {
+    transition: border-color .3s var(--ease-smooth, ease), box-shadow .35s var(--ease-smooth, ease), background-color .3s var(--ease-smooth, ease), transform .25s var(--ease-smooth, ease);
+  }
+  html:not(.lite) .dash-panel:hover, html:not(.lite) .settings-block:hover { border-color: rgba(var(--acl, 150, 190, 255), .28); box-shadow: 0 6px 26px rgba(var(--ac, 80, 110, 255), .10); }
+  html:not(.lite) .mm-row:hover { background-color: rgba(var(--ov, 255, 255, 255), .05); }
+  html:not(.lite) .mode-btn:hover:not(.on) { border-color: rgba(var(--acl, 150, 190, 255), .4); }
+  html:not(.lite) .mode-btn.on { animation: glowPulse 2.4s ease-in-out 1; }
+  /* боковое меню: полоска у активного пункта растёт, значки оживают */
+  .nav button::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 3px; border-radius: 0 3px 3px 0; background: var(--hi, #8fd3ff); transform: scaleY(0); transform-origin: center; transition: transform .3s var(--spring, ease); }
+  .nav button.on::before { transform: scaleY(1); animation: navBar .35s var(--spring, ease) both; }
+  .nav button svg { transition: transform .3s var(--spring, ease), opacity .2s ease; }
+  .nav button:hover svg { transform: scale(1.14) rotate(-4deg); }
+  .nav button.on svg { transform: scale(1.1); }
+  /* поля ввода: мягкое свечение при фокусе */
+  input, textarea, select { transition: border-color .22s var(--ease-smooth, ease), box-shadow .28s var(--ease-smooth, ease), background-color .22s var(--ease-smooth, ease); }
+  input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 0 0 0 3px rgba(var(--ac, 90, 110, 255), .22); }
+  input[type="checkbox"]:checked, input[type="radio"]:checked { animation: checkPop .28s var(--spring, ease); }
+  /* меню чата */
+  .ci-menu { animation: popIn .18s var(--ease-smooth, ease) both; transform-origin: top right; }
+  /* ответ ассистента: точки ожидания */
+  .msg.typing::after { content: "···"; display: inline-block; margin-left: 4px; letter-spacing: 2px; animation: dotBounce 1.2s ease-in-out infinite; }
+  /* сфера: лёгкое парение; в покое и в скрытом окне — стоит */
+  .orb.orb-glass { animation: orbFloat 6.5s ease-in-out infinite; }
+  .orb.orb-glass[data-calm="1"], .orb.orb-glass[data-hidden="1"], .orb.orb-glass[data-grab="1"] { animation: none; }
+  .orb.orb-glass[data-state="thinking"] .orb-ring { animation: ripple 2.6s ease-out infinite; }
+  .orb.orb-glass[data-state="thinking"] .orb-ring.r2 { animation: ripple 2.6s ease-out 1.3s infinite; }
+  /* списки: строки появляются по очереди */
+  .conv:nth-child(1) { animation-delay: 0s; } .conv:nth-child(2) { animation-delay: .03s; } .conv:nth-child(3) { animation-delay: .06s; }
+  .conv:nth-child(4) { animation-delay: .09s; } .conv:nth-child(5) { animation-delay: .12s; } .conv:nth-child(n+6) { animation-delay: .15s; }
+  /* переключение темы и режимов: плавная смена цветов у основных поверхностей */
+  .side, .nav button, .dash-card, .dash-panel, .msg, .chip { transition-property: background-color, border-color, color, box-shadow, transform, opacity; transition-duration: .35s; transition-timing-function: var(--ease-smooth, ease); }
+}

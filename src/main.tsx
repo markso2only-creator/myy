@@ -6,7 +6,7 @@ import Sphere from "./ui/Sphere";
 import { initTheme } from "./ui/theme";
 import "./ui/styles.css";
 import Widget from "./ui/Widget";
-import { readPrefs, WIDGET_KEY } from "./ui/lib";
+import { readPrefs, WIDGET_KEY, rippleGeometry, RIPPLE_SELECTOR } from "./ui/lib";
 
 // Окну сферы код чата не нужен: он грузится только в полном окне.
 const Chat = React.lazy(() => import("./ui/Chat"));
@@ -35,6 +35,21 @@ class Boundary extends React.Component<{ children: React.ReactNode }, { err: str
 const label = getCurrentWindow().label;
 document.body.dataset.window = label;
 initTheme();
+// Волна от нажатия на кнопках: одно делегированное событие, без опроса; не в лёгком режиме и не при «уменьшении движения».
+if (label !== "sphere") {
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  document.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || reduced?.matches || document.documentElement.classList.contains("lite")) return;
+    const el = (e.target as Element | null)?.closest?.(RIPPLE_SELECTOR) as HTMLElement | null;
+    if (!el || (el as HTMLButtonElement).disabled) return;
+    const g = rippleGeometry(el.getBoundingClientRect(), e.clientX, e.clientY);
+    const dot = document.createElement("span");
+    dot.className = "rip";
+    dot.style.cssText = `width:${g.size}px;height:${g.size}px;left:${g.left}px;top:${g.top}px`;
+    el.appendChild(dot);
+    dot.addEventListener("animationend", () => dot.remove(), { once: true });
+  }, { passive: true });
+}
 // Виджет восстанавливается при запуске вместе со сферой.
 if (label === "sphere" && readPrefs(localStorage.getItem(WIDGET_KEY)).on) void invoke("widget_show", { on: true });
 

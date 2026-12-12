@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODELS, checkCompat, recommend, ramNeeded, findModel, licenseKind, compareModels } from "./src/ui/catalog";
-import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE, suggestPath, sameDisk } from "./src/ui/lib";
+import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE, suggestPath, sameDisk, rippleGeometry } from "./src/ui/lib";
 import { slotWarning, capLabels } from "./src/ui/lib";
 import { exportSettings, importSettings, undoImport, Store } from "./src/ui/settingsIO";
 import { THEMES, DEFAULT_THEME } from "./src/ui/theme";
@@ -91,6 +91,12 @@ test("папка моделей на диске: предложение и по�
   assert.ok(sameDisk("d:\\PRISM\\Models", "D:\\"));
   assert.ok(!sameDisk("C:\\Users", "D:\\"));
   assert.ok(!sameDisk("C:\\Users", ""));
+});
+test("волна от нажатия покрывает кнопку до дальнего угла", () => {
+  const g = rippleGeometry({ left: 10, top: 20, width: 100, height: 40 }, 20, 30);   // клик у левого верхнего угла
+  assert.ok(g.size >= 2 * Math.hypot(90, 30) - 2);
+  assert.equal(Math.round(g.left + g.size / 2), 10);
+  assert.equal(Math.round(g.top + g.size / 2), 10);
 });
 test("шейдер содержит нужные uniform и main", () => {
   for (const u of ["uRes", "uTime", "uC1", "uC2", "uHi", "uEnergy", "uTilt", "uLight", "uRot", "uRing", "uR", "void main"]) assert.ok(FRAG.includes(u), u);
