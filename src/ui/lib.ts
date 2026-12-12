@@ -63,9 +63,14 @@ void main() {
   vec2 d = uv - 0.5;
   float rr = length(d) / 0.407;                       // 1.0 — кромка шара
   float e = uEnergy;
-  float amp = 0.0035 * (1.0 + 2.0 * e) * (1.0 - smoothstep(0.55, 0.92, rr));
-  vec2 off = vec2(sin(d.y * 15.0 + uTime * 0.55), cos(d.x * 13.0 - uTime * 0.45)) * amp;
-  vec4 t = texture2D(uTex, uv + off);
+  float inner = 1.0 - smoothstep(0.45, 0.95, rr);     // 1 в центре, 0 у кромки: кромка остаётся неподвижной
+  // закрутка: центр шара медленно поворачивается туда-сюда, к кромке закрутка затухает (как жидкость внутри стекла)
+  float ang = (0.30 + 0.25 * e) * sin(uTime * 0.42) * inner + 0.10 * sin(uTime * 0.9 + rr * 5.0) * inner;
+  float cs0 = cos(ang), sn0 = sin(ang);
+  vec2 dr = vec2(d.x * cs0 - d.y * sn0, d.x * sn0 + d.y * cs0);
+  float amp = 0.0050 * (1.0 + 2.0 * e) * (1.0 - smoothstep(0.55, 0.92, rr));
+  vec2 off = vec2(sin(dr.y * 15.0 + uTime * 0.55), cos(dr.x * 13.0 - uTime * 0.45)) * amp;
+  vec4 t = texture2D(uTex, dr + 0.5 + off);
   float a = t.a;
   vec3 c = t.rgb / max(a, 0.001);                     // текстура загружена с предумноженной альфой
   float cs = cos(uHue), sn = sin(uHue);
@@ -74,6 +79,13 @@ void main() {
   float glow = smoothstep(0.98, 1.1, rr);
   float gain = 1.0 + 0.15 * e + glow * (0.05 * sin(uTime * 0.8) + 0.30 * e);
   c = clamp(c * gain, 0.0, 1.0);
+  // блик, бегущий по кромке
+  float ga = uTime * (0.9 + 0.8 * e);
+  vec2 gp = vec2(cos(ga), sin(ga)) * 0.407 * 0.955;
+  float gd = length(d - gp) / 0.05;
+  float glint = exp(-gd * gd) * (0.55 + 0.35 * e) * step(rr, 1.04);
+  c = clamp(c + mix(vec3(1.0), c, 0.4) * glint, 0.0, 1.0);
+  a = clamp(max(a, glint), 0.0, 1.0);
   gl_FragColor = vec4(c * a, a);
 }
 `;
@@ -420,3 +432,38 @@ export function rippleGeometry(rect: { left: number; top: number; width: number;
   return { size, left: px - size / 2, top: py - size / 2 };
 }
 export const RIPPLE_SELECTOR = ".send, .txt-btn, .chip, .newchat, .nav button, .mode-btn, .disk-chip";
+
+// ===== Шаблоны запросов (библиотека промптов) =====
+export interface PromptItem { id: string; title: string; text: string; cat: string; own?: boolean }
+export const PROMPTS_KEY = "prism.prompts";
+export const BUILTIN_PROMPTS: PromptItem[] = [
+  { id: "b1", cat: "Текст", title: "Улучшить текст", text: "Улучши этот текст: сделай его яснее и короче, сохрани смысл и тон. Покажи итог без пояснений:\n\n" },
+  { id: "b2", cat: "Текст", title: "Краткое содержание", text: "Сделай краткое содержание текста в 5 пунктах и одной фразой — главную мысль:\n\n" },
+  { id: "b3", cat: "Текст", title: "Письмо по делу", text: "Напиши вежливое деловое письмо. Кому: \nО чём: \nЧто нужно получить в ответ: " },
+  { id: "b4", cat: "Код", title: "Объяснить код", text: "Объясни, что делает этот код, по шагам, и укажи возможные проблемы:\n\n```\n\n```" },
+  { id: "b5", cat: "Код", title: "Найти ошибку", text: "В коде ошибка. Найди причину и предложи исправление. Ошибка: \n\n```\n\n```" },
+  { id: "b6", cat: "Код", title: "Написать тесты", text: "Напиши тесты для этой функции, включая граничные случаи:\n\n```\n\n```" },
+  { id: "b7", cat: "Учёба", title: "Объяснить просто", text: "Объясни простыми словами, как будто мне 12 лет, и приведи пример: " },
+  { id: "b8", cat: "Учёба", title: "План изучения", text: "Составь план изучения темы на 2 недели по 30 минут в день, с проверкой знаний в конце: " },
+  { id: "b9", cat: "Идеи", title: "Мозговой штурм", text: "Предложи 10 идей по теме, от обычных до необычных, к каждой — одна строка пояснения: " },
+  { id: "b10", cat: "Идеи", title: "Плюсы и минусы", text: "Разбери решение по плюсам и минусам и подскажи, на что обратить внимание: " },
+  { id: "b11", cat: "Перевод", title: "Перевод на английский", text: "Переведи на английский, сохранив стиль. Дай два варианта: формальный и разговорный:\n\n" },
+];
+export function parsePrompts(raw: string | null): PromptItem[] {
+  try {
+    const v = JSON.parse(raw ?? "[]");
+    if (!Array.isArray(v)) return [];
+    return v.filter((x) => x && typeof x.id === "string" && typeof x.title === "string" && typeof x.text === "string")
+      .map((x) => ({ id: x.id, title: x.title.slice(0, 80), text: x.text.slice(0, 8000), cat: typeof x.cat === "string" ? x.cat : "Мои", own: true }));
+  } catch { return []; }
+}
+export function addPrompt(list: PromptItem[], title: string, text: string, now = Date.now()): PromptItem[] {
+  const t = title.trim(), x = text.trim();
+  if (!t || !x) return list;
+  return [{ id: `u${now}`, title: t.slice(0, 80), text: x.slice(0, 8000), cat: "Мои", own: true }, ...list];
+}
+export function removePrompt(list: PromptItem[], id: string): PromptItem[] { return list.filter((p) => p.id !== id); }
+export function filterPrompts(all: PromptItem[], q: string, cat: string): PromptItem[] {
+  const s = q.trim().toLowerCase();
+  return all.filter((p) => (cat === "all" || p.cat === cat) && (!s || `${p.title} ${p.text}`.toLowerCase().includes(s)));
+}

@@ -46,3 +46,5 @@ export const Wave = () => <I size={20}><path d="M3 12h2M7 8v8M11 4v16M15 8v8M19 
 export const Bot = () => <I size={20}><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6" /></I>;
 export const Pin = () => <I size={16}><path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7" /></I>;
 export const Dots = () => <I size={18} fill><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></I>;
+
+export const Book = () => <I><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5v14zM4 19.5A2.5 2.5 0 006.5 22H20v-5" /></I>;

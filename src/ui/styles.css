@@ -1698,3 +1698,14 @@ html[data-scene] .app .main::after {
   /* переключение темы и режимов: плавная смена цветов у основных поверхностей */
   .side, .nav button, .dash-card, .dash-panel, .msg, .chip { transition-property: background-color, border-color, color, box-shadow, transform, opacity; transition-duration: .35s; transition-timing-function: var(--ease-smooth, ease); }
 }
+
+/* v35.5: шаблоны запросов */
+.prompt-cats { flex-wrap: wrap; gap: 6px; }
+.prompt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 8px; }
+.prompt-card { position: relative; display: grid; gap: 6px; align-content: start; padding: 12px 14px; border-radius: 14px; background: rgba(var(--ov, 255, 255, 255), .05); border: 1px solid rgba(var(--ov, 255, 255, 255), .1);
+  transition: border-color .25s var(--ease-smooth, ease), background-color .25s var(--ease-smooth, ease), box-shadow .3s var(--ease-smooth, ease); }
+.prompt-card:hover { border-color: rgba(var(--acl, 150, 190, 255), .45); background: rgba(var(--ov, 255, 255, 255), .08); box-shadow: 0 6px 22px rgba(var(--ac, 80, 110, 255), .12); }
+.prompt-card b { font-size: var(--fs-base); }
+.prompt-card p { margin: 0; font-size: var(--fs-sm); opacity: .72; white-space: pre-wrap; }
+.prompt-cat { font-size: var(--fs-xs); opacity: .6; }
+@media (prefers-reduced-motion: no-preference) { html:not(.lite) .prompt-card { animation: riseIn .4s var(--ease-out, ease) both; } .prompt-card:nth-child(2n) { animation-delay: .04s; } .prompt-card:nth-child(3n) { animation-delay: .08s; } }

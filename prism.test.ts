@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODELS, checkCompat, recommend, ramNeeded, findModel, licenseKind, compareModels } from "./src/ui/catalog";
-import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE, suggestPath, sameDisk, rippleGeometry } from "./src/ui/lib";
+import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE, suggestPath, sameDisk, rippleGeometry, parsePrompts, addPrompt, removePrompt, filterPrompts, BUILTIN_PROMPTS } from "./src/ui/lib";
 import { slotWarning, capLabels } from "./src/ui/lib";
 import { exportSettings, importSettings, undoImport, Store } from "./src/ui/settingsIO";
 import { THEMES, DEFAULT_THEME } from "./src/ui/theme";
@@ -97,6 +97,18 @@ test("волна от нажатия покрывает кнопку до дал
   assert.ok(g.size >= 2 * Math.hypot(90, 30) - 2);
   assert.equal(Math.round(g.left + g.size / 2), 10);
   assert.equal(Math.round(g.top + g.size / 2), 10);
+});
+test("шаблоны: добавление, удаление, поиск, битые данные", () => {
+  assert.deepEqual(parsePrompts("не json"), []);
+  assert.deepEqual(parsePrompts('{"a":1}'), []);
+  let l = addPrompt([], "  Тест ", " текст ", 5);
+  assert.equal(l.length, 1); assert.equal(l[0].title, "Тест"); assert.equal(l[0].id, "u5");
+  assert.equal(addPrompt(l, "", "x").length, 1);
+  assert.equal(parsePrompts(JSON.stringify(l))[0].text, "текст");
+  assert.equal(removePrompt(l, "u5").length, 0);
+  const all = [...l, ...BUILTIN_PROMPTS];
+  assert.ok(filterPrompts(all, "ошибк", "all").some((p) => p.title === "Найти ошибку"));
+  assert.ok(filterPrompts(all, "", "Код").every((p) => p.cat === "Код"));
 });
 test("шейдер содержит нужные uniform и main", () => {
   for (const u of ["uRes", "uTime", "uC1", "uC2", "uHi", "uEnergy", "uTilt", "uLight", "uRot", "uRing", "uR", "void main"]) assert.ok(FRAG.includes(u), u);

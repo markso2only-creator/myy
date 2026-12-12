@@ -1,6 +1,6 @@
 [package]
 name = "prism-desktop"
-version = "35.4.0"
+version = "35.5.0"
 edition = "2021"
 
 [lib]

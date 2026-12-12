@@ -22,9 +22,10 @@ const PcPage = lazy(() => import("./PcPage"));
 const RouterPage = lazy(() => import("./RouterPage"));
 const MultiAI = lazy(() => import("./MultiAI"));
 const AgentPage = lazy(() => import("./AgentPage"));
+const Prompts = lazy(() => import("./Prompts"));
 
 interface UiMsg { key: string; role: "user" | "assistant" | "error"; content: string; toSettings?: boolean; imgs?: ShownImage[] }
-type View = "chat" | "agent" | "history" | "stats" | "pc" | "models" | "router" | "multi" | "settings" | "info";
+type View = "chat" | "prompts" | "agent" | "history" | "stats" | "pc" | "models" | "router" | "multi" | "settings" | "info";
 
 const SETTINGS_KINDS = ["not_running", "no_model", "model_missing"];
 const toUi = (m: Message, imgs?: ShownImage[]): UiMsg => ({ key: `m${m.id}`, role: m.role, content: m.content, imgs: imgs && imgs.length ? imgs : undefined });
@@ -60,6 +61,7 @@ const NAV: { id: View; label: string; icon: JSX.Element }[] = [
   { id: "history", label: "История", icon: <Ic.Clock /> },
   { id: "models", label: "Модели", icon: <Ic.Cube /> },
   { id: "pc", label: "Кастомизация ПК", icon: <Ic.Palette /> },
+  { id: "prompts", label: "Шаблоны", icon: <Ic.Book /> },
   { id: "agent", label: "Агент", icon: <Ic.Bot /> },
   { id: "router", label: "Роутер", icon: <Ic.Route /> },
   { id: "multi", label: "Multi-AI", icon: <Ic.Multi /> },
@@ -552,6 +554,7 @@ export default function Chat() {
           {view === "pc" && <Suspense fallback={null}><PcPage /></Suspense>}
           {view === "router" && <Suspense fallback={null}><RouterPage /></Suspense>}
           {view === "multi" && <Suspense fallback={null}><MultiAI /></Suspense>}
+          {view === "prompts" && <Suspense fallback={null}><Prompts onUse={(t) => { setView("chat"); setInput(t); setTimeout(() => inputRef.current?.focus(), 60); }} /></Suspense>}
           {view === "agent" && <Suspense fallback={null}><AgentPage /></Suspense>}
           {view === "settings" && <Suspense fallback={null}><Settings onBack={() => setView("chat")} onSaved={onSettingsSaved} /></Suspense>}
 
