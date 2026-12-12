@@ -169,6 +169,15 @@ pub async fn pull_model(app: AppHandle, name: String) -> Result<(), String> {
     };
     let cancel = Arc::new(Notify::new());
     *app.state::<Pulls>().0.lock().unwrap() = Some(cancel.clone());
+    // Сразу сообщаем интерфейсу о начале операции: до первого ответа Ollama
+    // поток прогресса ещё не существует, из-за чего кнопка выглядела как
+    // будто просто исчезла и вернулась.
+    let _ = app.emit("pull-progress", ollama::PullProgress {
+        name: name.clone(),
+        status: "Подключение к Ollama…".into(),
+        total: 0,
+        completed: 0,
+    });
     let app2 = app.clone();
     let res = ollama::pull(&host, &name, &cancel, |p| {
         let _ = app2.emit("pull-progress", p);

@@ -115,17 +115,26 @@ export default function Settings({ onBack, onSaved }: Props) {
   };
 
   const startPull = async () => {
-    const name = custom.trim() || pick;
+    // Не запускаем параллельные pull-запросы из-за повторного нажатия.
+    if (pull) return;
+    const name = (custom.trim() || pick).trim();
+    if (!name) {
+      setMsg({ ok: false, text: "Укажите имя модели для скачивания." });
+      return;
+    }
     setMsg(null);
-    setPull({ name, status: "Подключение…", pct: null });
+    setPull({ name, status: "Подключение к Ollama…", pct: null });
     try {
       await api.pull(name);
-      setMsg({ ok: true, text: `Модель ${name} скачана` });
+      setPull({ name, status: "Загрузка завершена. Обновляю список моделей…", pct: 100 });
+      await refresh();
+      setMsg({ ok: true, text: `Модель ${name} успешно скачана и установлена.` });
     } catch (e) {
-      setMsg({ ok: false, text: String(e) });
+      const reason = e instanceof Error ? e.message : String(e);
+      setMsg({ ok: false, text: `Не удалось скачать ${name}: ${reason}` });
     } finally {
       setPull(null);
-      void refresh();
+      await refresh();
     }
   };
 
