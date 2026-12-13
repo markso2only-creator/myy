@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MODELS, checkCompat, recommend, ramNeeded, findModel, licenseKind, compareModels } from "./src/ui/catalog";
-import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE, suggestPath, sameDisk, rippleGeometry, parsePrompts, addPrompt, removePrompt, filterPrompts, BUILTIN_PROMPTS } from "./src/ui/lib";
+import { parseColor, stepEnergy, shouldAnimate, FRAG, GLASS_FRAG, glassHue, GLASS_BASE, suggestPath, sameDisk, rippleGeometry, parsePrompts, addPrompt, removePrompt, filterPrompts, BUILTIN_PROMPTS, needsOllamaRestart } from "./src/ui/lib";
 import { slotWarning, capLabels } from "./src/ui/lib";
 import { exportSettings, importSettings, undoImport, Store } from "./src/ui/settingsIO";
 import { THEMES, DEFAULT_THEME } from "./src/ui/theme";
@@ -109,6 +109,12 @@ test("шаблоны: добавление, удаление, поиск, бит
   const all = [...l, ...BUILTIN_PROMPTS];
   assert.ok(filterPrompts(all, "ошибк", "all").some((p) => p.title === "Найти ошибку"));
   assert.ok(filterPrompts(all, "", "Код").every((p) => p.cat === "Код"));
+});
+test("ошибка хранилища Ollama предлагает перезапуск", () => {
+  assert.ok(needsOllamaRestart("Выбрана отдельная папка моделей, но Ollama не была запущена через PRISM. Закройте Ollama."));
+  assert.ok(needsOllamaRestart("Папка Ollama изменилась. Закройте Ollama и запустите её заново через PRISM."));
+  assert.ok(!needsOllamaRestart("Недостаточно места: модели нужно 5 ГБ"));
+  assert.ok(!needsOllamaRestart("Некорректное имя модели"));
 });
 test("шейдер содержит нужные uniform и main", () => {
   for (const u of ["uRes", "uTime", "uC1", "uC2", "uHi", "uEnergy", "uTilt", "uLight", "uRot", "uRing", "uR", "void main"]) assert.ok(FRAG.includes(u), u);

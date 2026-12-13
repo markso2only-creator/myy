@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, GgufFile, ModelStorageInfo, LlamaCfg, OllamaStatus, ProviderInfo, SystemInfo, REMOTE_PREFIX, isRemote } from "./api";
-import { suggestPath, sameDisk } from "./lib";
+import { suggestPath, sameDisk, needsOllamaRestart } from "./lib";
 import { MODELS, ModelInfo, Category, CATEGORY_LABEL, RU_LABEL, PURPOSE_LABEL, Purpose, checkCompat, compareModels, licenseKind, ramNeeded, recommend, findModel, Hw } from "./catalog";
 
 const GB = 1e9;
@@ -202,7 +202,15 @@ export default function Models() {
   return (
     <div className="mm">
       <div className="dash-head"><h2>Модели</h2><button className="txt-btn" onClick={() => void refresh()}>Обновить</button></div>
-      {msg && <p className="hint">{msg}</p>}
+      {msg && (
+        <div className="mm-toast" role="status">
+          <span>{msg}</span>
+          {needsOllamaRestart(msg) && (
+            <button type="button" className="send" disabled={!!working} onClick={() => void run("restart", () => api.restartOllama(), "Ollama перезапущена в выбранной папке. Нажмите «Скачать» ещё раз.")}>Перезапустить Ollama в этой папке</button>
+          )}
+          <button type="button" className="txt-btn" onClick={() => setMsg("")} aria-label="Закрыть сообщение">✕</button>
+        </div>
+      )}
 
       <div className="dash-panel store-panel">
         <div className="dash-k">Куда скачивать модели</div>

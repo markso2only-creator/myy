@@ -143,6 +143,7 @@ export const api = {
   settings: () => invoke<AiSettings>("get_settings"),
   saveSettings: (settings: AiSettings) => invoke<void>("save_settings", { settings }),
   status: () => invoke<OllamaStatus>("ollama_status"),
+  restartOllama: () => invoke<void>("restart_ollama"),
   startOllama: () => invoke<void>("start_ollama"),
   pull: (name: string) => invoke<void>("pull_model", { name }),
   sphereVisible: () => invoke<boolean>("get_sphere_visible"),

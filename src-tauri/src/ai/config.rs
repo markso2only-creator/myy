@@ -150,6 +150,35 @@ pub fn start_ollama(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Останавливает запущенную Ollama и запускает её заново через PRISM с выбранной папкой моделей.
+/// Вызывается только по кнопке пользователя: незавершённые загрузки Ollama прервутся (докачка продолжится).
+#[tauri::command]
+pub async fn restart_ollama(app: AppHandle) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::time::Duration;
+        for image in ["ollama app.exe", "ollama.exe"] {
+            let _ = std::process::Command::new("taskkill").args(["/F", "/IM", image]).creation_flags(0x0800_0000).output(); // CREATE_NO_WINDOW
+        }
+        let addr: std::net::SocketAddr = "127.0.0.1:11434".parse().map_err(|e| format!("Адрес Ollama: {e}"))?;
+        let mut freed = false;
+        for _ in 0..25 {
+            if std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_err() { freed = true; break; }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        if !freed { return Err("Не удалось остановить Ollama. Закройте её через значок в системном трее и повторите.".into()); }
+        start_ollama(app)?;
+        for _ in 0..30 {
+            if std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok() { return Ok(()); }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        Err("Ollama запущена, но пока не отвечает. Подождите несколько секунд и повторите скачивание.".into())
+    }
+    #[cfg(not(windows))]
+    { let _ = app; Err("Перезапуск Ollama поддерживается только в Windows".into()) }
+}
+
 /// Скачивание выбранной пользователем модели. Прогресс — событие `pull-progress`.
 #[tauri::command]
 pub async fn pull_model(app: AppHandle, name: String) -> Result<(), String> {

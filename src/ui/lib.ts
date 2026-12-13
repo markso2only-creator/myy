@@ -467,3 +467,8 @@ export function filterPrompts(all: PromptItem[], q: string, cat: string): Prompt
   const s = q.trim().toLowerCase();
   return all.filter((p) => (cat === "all" || p.cat === cat) && (!s || `${p.title} ${p.text}`.toLowerCase().includes(s)));
 }
+
+/** Ошибка про хранилище Ollama (Ollama запущена не через PRISM или с другой папкой): тогда предлагаем перезапуск. */
+export function needsOllamaRestart(msg: string): boolean {
+  return /ollama/i.test(msg) && /(через PRISM|не была запущена|закройте ollama|папка ollama изменилась|не найден)/i.test(msg);
+}

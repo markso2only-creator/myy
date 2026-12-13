@@ -1716,3 +1716,8 @@ html[data-scene] .app .main::after {
 .content::-webkit-scrollbar { width: 8px; }
 .content::-webkit-scrollbar-thumb { background: rgba(var(--ov, 255, 255, 255), .22); border-radius: 8px; }
 .content::-webkit-scrollbar-thumb:hover { background: rgba(var(--ov, 255, 255, 255), .38); }
+
+/* v35.7: сообщение страницы «Модели» всегда видно (липкая полоса вверху), чтобы ошибку скачивания было не пропустить */
+.mm-toast { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px;
+  font-size: var(--fs-md); background: rgba(24, 28, 48, .94); border: 1px solid rgba(var(--acl, 150, 190, 255), .45); box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
+.mm-toast span { flex: 1; min-width: 200px; user-select: text; }

@@ -141,7 +141,8 @@ pub fn model_storage_set(app: AppHandle, path: String) -> Result<ModelStorageInf
 pub fn model_storage_pick() -> Result<String, String> {
     #[cfg(windows)] {
         let script = r#"Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Выберите папку для моделей PRISM'; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq 'OK') { [Console]::Write($d.SelectedPath) }"#;
-        let out = Command::new("powershell").args(["-NoProfile", "-STA", "-Command", script]).output().map_err(|e| e.to_string())?;
+        use std::os::windows::process::CommandExt;
+        let out = Command::new("powershell").args(["-NoProfile", "-STA", "-Command", script]).creation_flags(0x0800_0000).output().map_err(|e| e.to_string())?; // CREATE_NO_WINDOW: без вспышки консоли
         if !out.status.success() { return Err("Не удалось открыть выбор папки".into()); }
         let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
         if path.is_empty() { return Err("Выбор папки отменён".into()); }
@@ -172,7 +173,8 @@ pub(crate) fn ensure_ollama_storage_owner(app: &AppHandle) -> Result<(), String>
         if PathBuf::from(path) != PathBuf::from(&info.ollama_path) {
             return Err("Папка Ollama изменилась. Закройте Ollama и запустите её заново через PRISM.".into());
         }
-        let output = Command::new("tasklist").arg("/FI").arg(format!("PID eq {pid}")).arg("/NH").output().map_err(|e| e.to_string())?;
+        use std::os::windows::process::CommandExt;
+        let output = Command::new("tasklist").arg("/FI").arg(format!("PID eq {pid}")).arg("/NH").creation_flags(0x0800_0000).output().map_err(|e| e.to_string())?; // CREATE_NO_WINDOW
         let listing = String::from_utf8_lossy(&output.stdout);
         if !listing.split_whitespace().any(|token| token == pid.to_string()) {
             return Err("Процесс Ollama, запущенный PRISM, больше не найден. Закройте оставшиеся процессы Ollama и запустите её через PRISM.".into());
