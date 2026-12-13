@@ -114,36 +114,18 @@ export default function Settings({ onBack, onSaved }: Props) {
     }
   };
 
-  const restartForStorage = async () => {
-    setMsg({ ok: true, text: "Перезапускаю Ollama с выбранной папкой. Текущие запросы к Ollama будут прерваны…" });
-    try {
-      await api.restartOllama();
-      setMsg({ ok: true, text: "Ollama перезапущена через PRISM. Теперь скачивание пойдёт в выбранную папку." });
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      await refresh();
-    } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
-      await refresh();
-    }
-  };
-
   const startPull = async () => {
-    const name = (custom.trim() || pick).trim();
-    if (!name) {
-      setMsg({ ok: false, text: "Укажите имя модели." });
-      return;
-    }
-    setMsg({ ok: true, text: `Подключаюсь к Ollama для скачивания ${name}…` });
-    setPull({ name, status: "Подключение к Ollama…", pct: null });
+    const name = custom.trim() || pick;
+    setMsg(null);
+    setPull({ name, status: "Подключение…", pct: null });
     try {
       await api.pull(name);
-      setMsg({ ok: true, text: `Модель ${name} скачана и установлена.` });
+      setMsg({ ok: true, text: `Модель ${name} скачана` });
     } catch (e) {
-      const detail = typeof e === "string" ? e : (e instanceof Error ? e.message : JSON.stringify(e));
-      setMsg({ ok: false, text: detail || "Ollama не смогла начать скачивание. Проверьте её статус и журнал приложения." });
+      setMsg({ ok: false, text: String(e) });
     } finally {
       setPull(null);
-      await refresh();
+      void refresh();
     }
   };
 
@@ -220,16 +202,6 @@ export default function Settings({ onBack, onSaved }: Props) {
       )}
 
       {st?.error && <p className="err">{st.error}</p>}
-
-      {running && storage?.is_custom && (
-        <div className="settings-block">
-          <p className="hint">Выбрана отдельная папка моделей. Чтобы Ollama действительно использовала её, она должна быть запущена самим PRISM.</p>
-          <div className="row">
-            <button className="txt-btn on" disabled={!!pull} onClick={() => void restartForStorage()}>Перезапустить Ollama через PRISM</button>
-          </div>
-          <p className="hint">Перезапуск остановит текущие запросы Ollama. После него повторите скачивание.</p>
-        </div>
-      )}
 
       {running && (
         <>

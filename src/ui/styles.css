@@ -1709,3 +1709,10 @@ html[data-scene] .app .main::after {
 .prompt-card p { margin: 0; font-size: var(--fs-sm); opacity: .72; white-space: pre-wrap; }
 .prompt-cat { font-size: var(--fs-xs); opacity: .6; }
 @media (prefers-reduced-motion: no-preference) { html:not(.lite) .prompt-card { animation: riseIn .4s var(--ease-out, ease) both; } .prompt-card:nth-child(2n) { animation-delay: .04s; } .prompt-card:nth-child(3n) { animation-delay: .08s; } }
+
+/* v35.6: страницы разделов (Модели, Шаблоны, Роутер, Multi-AI, Статистика, Агент, ПК) прокручиваются колесом мыши.
+   Раньше прокрутку имели только чат, история, информация и настройки. */
+.content { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(var(--ov, 255, 255, 255), .25) transparent; }
+.content::-webkit-scrollbar { width: 8px; }
+.content::-webkit-scrollbar-thumb { background: rgba(var(--ov, 255, 255, 255), .22); border-radius: 8px; }
+.content::-webkit-scrollbar-thumb:hover { background: rgba(var(--ov, 255, 255, 255), .38); }

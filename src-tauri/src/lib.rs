@@ -151,7 +151,6 @@ pub fn run() {
             ai::config::save_settings,
             ai::config::ollama_status,
             ai::config::start_ollama,
-            ai::config::restart_ollama,
             ai::config::pull_model,
             ai::config::cancel_pull,
             ai::config::get_web,
