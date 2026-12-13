@@ -37,12 +37,22 @@ fn storage_config_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("model_storage.json"))
 }
 
+/// Windows: `canonicalize` возвращает путь вида `\\?\D:\…`. Ollama и многие программы с таким префиксом работают неверно
+/// (скачивание обрывается сразу после «pulling manifest»), поэтому в настройках и в OLLAMA_MODELS всегда обычный путь `D:\…`.
+pub(crate) fn strip_verbatim(p: PathBuf) -> PathBuf {
+    let s = p.to_string_lossy().into_owned();
+    if let Some(rest) = s.strip_prefix(r"\\?\") {
+        if !rest.starts_with("UNC\\") { return PathBuf::from(rest); }
+    }
+    p
+}
+
 fn configured_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let cfg = storage_config_path(app)?;
     if let Ok(raw) = std::fs::read_to_string(cfg) {
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
             if let Some(path) = v.get("path").and_then(|x| x.as_str()) {
-                let p = PathBuf::from(path);
+                let p = strip_verbatim(PathBuf::from(path));
                 if p.is_absolute() { return Ok(p); }
             }
         }
@@ -72,7 +82,7 @@ pub fn model_storage_get(app: AppHandle) -> Result<ModelStorageInfo, String> {
     let disk = disks.list().iter().filter(|d| path.starts_with(d.mount_point()))
         .max_by_key(|d| d.mount_point().components().count());
     let default_dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("models");
-    let default_dir = default_dir.canonicalize().unwrap_or(default_dir);
+    let default_dir = strip_verbatim(default_dir.canonicalize().unwrap_or(default_dir));
     Ok(ModelStorageInfo {
         path: path.display().to_string(), free: disk.map(|d| d.available_space()),
         total: disk.map(|d| d.total_space()),
@@ -90,9 +100,9 @@ pub fn model_storage_set(app: AppHandle, path: String) -> Result<ModelStorageInf
     let destination = PathBuf::from(raw);
     if !destination.is_absolute() { return Err("Путь должен быть абсолютным (например, D:\\PRISM\\Models)".into()); }
     std::fs::create_dir_all(&destination).map_err(|e| format!("Не удалось создать папку: {e}"))?;
-    let destination = destination.canonicalize().map_err(|e| format!("Не удалось проверить папку: {e}"))?;
+    let destination = strip_verbatim(destination.canonicalize().map_err(|e| format!("Не удалось проверить папку: {e}"))?);
     let old_raw = configured_models_dir(&app)?;
-    let old = if old_raw.exists() { old_raw.canonicalize().unwrap_or(old_raw) } else { old_raw };
+    let old = if old_raw.exists() { strip_verbatim(old_raw.canonicalize().unwrap_or(old_raw)) } else { old_raw };
     let mut copied: Vec<(PathBuf, PathBuf)> = Vec::new();
     if old != destination && old.exists() {
         let entries: Vec<_> = std::fs::read_dir(&old).map_err(|e| e.to_string())?.flatten()
@@ -679,6 +689,12 @@ pub async fn llamacpp_start(app: AppHandle, file: String) -> Result<String, Stri
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn verbatim_prefix_is_stripped() {
+        assert_eq!(super::strip_verbatim(PathBuf::from(r"\\?\D:\PRISM\Models")), PathBuf::from(r"D:\PRISM\Models"));
+        assert_eq!(super::strip_verbatim(PathBuf::from(r"D:\PRISM")), PathBuf::from(r"D:\PRISM"));
+        assert_eq!(super::strip_verbatim(PathBuf::from(r"\\?\UNC\srv\share")), PathBuf::from(r"\\?\UNC\srv\share"));
+    }
     use super::*;
 
     #[test]

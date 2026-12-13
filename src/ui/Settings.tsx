@@ -44,6 +44,7 @@ export default function Settings({ onBack, onSaved }: Props) {
   const [storage, setStorage] = useState<ModelStorageInfo | null>(null);
   const [storagePath, setStoragePath] = useState("");
   const [storageBusy, setStorageBusy] = useState(false);
+  const pullingRef = useRef(false);
   const sRef = useRef<AiSettings | null>(null);
   sRef.current = s;
 
@@ -66,6 +67,7 @@ export default function Settings({ onBack, onSaved }: Props) {
     const t = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 6000);
     const un = listen<{ name: string; status: string; total: number; completed: number }>("pull-progress", (e) => {
       const p = e.payload;
+      if (!pullingRef.current) return; // запоздавшее событие после завершения не должно «оживлять» индикатор
       setPull({ name: p.name, status: p.status, pct: p.total > 0 ? Math.round((p.completed * 100) / p.total) : null });
     });
     return () => {
@@ -129,6 +131,7 @@ export default function Settings({ onBack, onSaved }: Props) {
   const startPull = async () => {
     const name = custom.trim() || pick;
     setMsg(null);
+    pullingRef.current = true;
     setPull({ name, status: "Подключение…", pct: null });
     try {
       await api.pull(name);
@@ -136,6 +139,7 @@ export default function Settings({ onBack, onSaved }: Props) {
     } catch (e) {
       setMsg({ ok: false, text: String(e) });
     } finally {
+      pullingRef.current = false;
       setPull(null);
       void refresh();
     }
@@ -252,6 +256,7 @@ export default function Settings({ onBack, onSaved }: Props) {
           ) : (
             <div className="row"><button className="send" onClick={startPull}>Скачать</button></div>
           )}
+          {msg && msg.ok && !pull && /скачана/.test(msg.text) && <p className="ok">{msg.text}</p>}
           {msg && !msg.ok && !pull && (
             <div className="mm-toast inline" role="alert">
               <span>{msg.text}</span>
