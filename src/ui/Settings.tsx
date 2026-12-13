@@ -8,7 +8,7 @@ import { VisionSettingsPanel } from "./VisionUi";
 import { RECOMMENDED } from "./catalog";
 import { canUndo, deleteProfile, exportSettings, importSettings, profiles, saveProfile, undoImport } from "./settingsIO";
 import { invoke } from "@tauri-apps/api/core";
-import { readPrefs, WidgetPrefs, WIDGET_KEY, WIDGET_POS, Gen, localTheme, parseGen } from "./lib";
+import { needsOllamaRestart, readPrefs, WidgetPrefs, WIDGET_KEY, WIDGET_POS, Gen, localTheme, parseGen } from "./lib";
 
 // Небольшие квантованные модели: подходят для 4 ГБ видеопамяти и 8 ГБ ОЗУ.
 const ROLES = [
@@ -111,6 +111,18 @@ export default function Settings({ onBack, onSaved }: Props) {
       setTimeout(refresh, 5000);
     } catch (e) {
       setMsg({ ok: false, text: String(e) });
+    }
+  };
+
+  const restartOllamaHere = async () => {
+    setMsg({ ok: true, text: "Перезапускаю Ollama…" });
+    try {
+      await api.restartOllama();
+      setMsg({ ok: true, text: "Ollama перезапущена в выбранной папке. Нажмите «Скачать» ещё раз." });
+    } catch (e) {
+      setMsg({ ok: false, text: String(e) });
+    } finally {
+      void refresh();
     }
   };
 
@@ -239,6 +251,14 @@ export default function Settings({ onBack, onSaved }: Props) {
             </>
           ) : (
             <div className="row"><button className="send" onClick={startPull}>Скачать</button></div>
+          )}
+          {msg && !msg.ok && !pull && (
+            <div className="mm-toast inline" role="alert">
+              <span>{msg.text}</span>
+              {needsOllamaRestart(msg.text) && (
+                <button type="button" className="send" onClick={() => void restartOllamaHere()}>Перезапустить Ollama в этой папке</button>
+              )}
+            </div>
           )}
         </>
       )}
